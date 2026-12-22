@@ -1216,6 +1216,13 @@
 
   function cleanupExpandingWrapper(interrupted) {
     const wrapper = elements.cardWrapper;
+    activeMobileFlip = null;
+    if (mobileFlipPlaceholder) {
+      mobileFlipPlaceholder.remove();
+      mobileFlipPlaceholder = null;
+    }
+    elements.app.classList.remove("mobile-flip-preparing");
+    elements.backdrop.classList.remove("mobile-flip-preparing");
     // Back to idle: cancel any pending continue-pill timers and hide it.
     openingPhase = "idle";
     continueArmed = false;
@@ -1264,6 +1271,14 @@
      Scene 4 slot (cleanupExpandingWrapper) at scale(1), so the swap is
      invisible and no card DOM is rebuilt. */
   function expandCardToScene3(openingGift) {
+    if (window.matchMedia("(max-width: 768px)").matches && !reducedMotion.matches) {
+      expandMobileCardToScene4(openingGift).catch((error) => {
+        console.error("Mobile card hand-off failed.", error);
+        cleanupExpandingWrapper(true);
+        showScene("four");
+      });
+      return;
+    }
     if (reducedMotion.matches) {
       elements.sceneTwo.style.transition = "opacity .3s ease";
       elements.sceneTwo.classList.add("fading-out");
@@ -1331,6 +1346,180 @@
       cleanupExpandingWrapper(false);
       showScene("four");
     }, expandMs + 30);
+  }
+
+  let mobileFlipPlaceholder = null;
+  let activeMobileFlip = null;
+  let lastMobileFlipMeasurement = null;
+
+  function waitForAnimationFrames(count = 2) {
+    return new Promise((resolve) => {
+      const step = () => { if (--count <= 0) resolve(); else requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+  }
+
+  async function expandMobileCardToScene4(openingGift) {
+    const wrapper = elements.cardWrapper;
+    const cardNode = elements.trainCard;
+    const sourceWrapper = wrapper.getBoundingClientRect();
+    const sourceCard = cardNode.getBoundingClientRect();
+    const layoutWidth = wrapper.offsetWidth;
+    const layoutHeight = wrapper.offsetHeight;
+    if (!sourceWrapper.width || !sourceCard.width || !layoutWidth) throw new Error("The opening card has no measurable starting bounds.");
+    const startScale = sourceWrapper.width / layoutWidth;
+
+    // Pin the live card at its current painted position before revealing the
+    // final mobile layout underneath it; this prevents the source from moving.
+    document.body.appendChild(wrapper);
+    wrapper.classList.add("is-expanding");
+    wrapper.style.left = `${sourceWrapper.left}px`;
+    wrapper.style.top = `${sourceWrapper.top}px`;
+    wrapper.style.width = `${layoutWidth}px`;
+    wrapper.style.height = `${layoutHeight}px`;
+    wrapper.style.transform = `scale(${startScale})`;
+    wrapper.style.setProperty("--wrap-scale", String(startScale));
+    void wrapper.offsetHeight;
+
+    elements.sceneFour.classList.add("active", "entering");
+    elements.app.classList.add("scene-is-green", "mobile-flip-preparing");
+    elements.backdrop.classList.add("is-green", "mobile-flip-preparing");
+    elements.sceneTwo.classList.add("fading-out");
+
+    // Wait for CSS fonts and the already-preloaded background art before the
+    // mobile flow layout is measured. The green scene uses stable 100svh.
+    await document.fonts.ready;
+    const logoImage = loadedImages.get(CONFIG.GREEN_BACKGROUND);
+    if (logoImage?.decode) await logoImage.decode().catch(() => {});
+    await waitForAnimationFrames(2);
+    if (state.scene !== "two" || state.currentGift !== openingGift) return;
+
+    elements.sceneFour.appendChild(cardNode);
+    cardNode.style.width = "";
+    cardNode.style.height = "";
+    const target = cardNode.getBoundingClientRect();
+    if (!target.width || !target.height) throw new Error("The final mobile card slot has no measurable bounds.");
+    mobileFlipPlaceholder = document.createElement("div");
+    mobileFlipPlaceholder.className = "train-card mobile-flip-placeholder";
+    mobileFlipPlaceholder.setAttribute("aria-hidden", "true");
+    mobileFlipPlaceholder.style.width = `${target.width}px`;
+    mobileFlipPlaceholder.style.height = `${target.height}px`;
+    elements.sceneFour.appendChild(mobileFlipPlaceholder);
+    wrapper.appendChild(cardNode);
+    cardNode.style.width = `${target.width}px`;
+    cardNode.style.height = `${target.height}px`;
+    const endCardOffsetX = cardNode.offsetLeft;
+    const endCardOffsetY = cardNode.offsetTop;
+    const pinnedLeft = sourceCard.left - endCardOffsetX * startScale;
+    const pinnedTop = sourceCard.top - endCardOffsetY * startScale;
+    wrapper.style.left = `${pinnedLeft}px`;
+    wrapper.style.top = `${pinnedTop}px`;
+    elements.openGift.classList.add("expanding");
+
+    const durationMs = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--expand-duration")) || 1.5) * 1000;
+    const startedAt = performance.now();
+    const end = {
+      wrapper,
+      placeholder: mobileFlipPlaceholder,
+      sourceLeft: pinnedLeft,
+      sourceTop: pinnedTop,
+      cardOffsetX: endCardOffsetX,
+      cardOffsetY: endCardOffsetY,
+      startScale,
+      startedAt,
+      endAt: startedAt + durationMs,
+      frames: debugCaptureEnabled() ? [] : null,
+      lastFrameAt: 0,
+      target: { left: target.left, top: target.top, width: target.width, height: target.height }
+    };
+    activeMobileFlip = end;
+    lastMobileFlipMeasurement = { start: rectData(sourceCard), target: end.target };
+    elements.app.classList.remove("mobile-flip-preparing");
+    elements.backdrop.classList.remove("mobile-flip-preparing");
+    elements.helper.classList.add("helper-fading");
+    await waitForAnimationFrames(1);
+    if (state.scene !== "two" || state.currentGift !== openingGift) return;
+    retargetMobileFlip(end, true);
+    if (end.frames) sampleMobileFlipFrames(end);
+
+    await new Promise((resolve) => {
+      const duration = Math.max(0, end.endAt - performance.now());
+      const timer = window.setTimeout(done, duration + 80);
+      function done(event) {
+        if (event && (event.target !== wrapper || event.propertyName !== "transform")) return;
+        clearTimeout(timer);
+        wrapper.removeEventListener("transitionend", done);
+        resolve();
+      }
+      wrapper.addEventListener("transitionend", done);
+    });
+    activeMobileFlip = null;
+    if (end.frames) {
+      const finalDuringFlight = cardNode.getBoundingClientRect();
+      end.frames.push({ t: Math.round(performance.now() - end.startedAt), y: finalDuringFlight.top });
+    }
+    if (state.scene !== "two" || state.currentGift !== openingGift) return;
+    const expected = mobileFlipPlaceholder.getBoundingClientRect();
+    cleanupExpandingWrapper(false);
+    showScene("four");
+    const actual = cardNode.getBoundingClientRect();
+    const dx = Math.abs(actual.left - expected.left);
+    const dy = Math.abs(actual.top - expected.top);
+    const frameYs = (end.frames || []).map((frame) => frame.y);
+    const direction = frameYs.length > 1 ? Math.sign(frameYs.at(-1) - frameYs[0]) : 0;
+    const monotonic = frameYs.every((y, index) => index === 0 || (y - frameYs[index - 1]) * direction >= -0.75);
+    if (debugCaptureEnabled()) {
+      console.info("[mobile FLIP] target rect", rectData(expected), "actual rect", rectData(actual), "delta px", { x: dx, y: dy });
+      if (dx > 1 || dy > 1) console.warn("[mobile FLIP] final card differs from measured target by more than 1px.", { dx, dy });
+      if (!monotonic) console.warn("[mobile FLIP] sampled card Y positions were not monotonic.", frameYs);
+    }
+    lastMobileFlipMeasurement = { ...lastMobileFlipMeasurement, actual: rectData(actual), delta: { x: dx, y: dy }, frames: end.frames, monotonic };
+    updateFlipDebugPanel();
+  }
+
+  function retargetMobileFlip(flip, first = false) {
+    if (!flip?.placeholder?.isConnected) return;
+    const target = flip.placeholder.getBoundingClientRect();
+    flip.target = { left: target.left, top: target.top, width: target.width, height: target.height };
+    const deltaX = target.left - flip.cardOffsetX - flip.sourceLeft;
+    const deltaY = target.top - flip.cardOffsetY - flip.sourceTop;
+    if (!first) flip.wrapper.style.transitionDuration = `${Math.max(80, flip.endAt - performance.now())}ms`;
+    flip.wrapper.style.transform = `translate3d(${deltaX}px, ${deltaY}px, 0) scale(1)`;
+    if (debugCaptureEnabled()) console.info("[mobile FLIP] measured target", { ...flip.target });
+  }
+
+  function sampleMobileFlipFrames(flip) {
+    const sample = (time) => {
+      if (activeMobileFlip !== flip || !flip.frames) return;
+      if (time - flip.lastFrameAt >= 1000 / 30) {
+        const card = flip.wrapper.querySelector(".train-card");
+        if (card) flip.frames.push({ t: Math.round(time - flip.startedAt), y: card.getBoundingClientRect().top });
+        flip.lastFrameAt = time;
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  }
+
+  function rectData(rect) {
+    return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
+  }
+
+  function updateFlipDebugPanel() {
+    if (!debugCaptureEnabled() || !lastMobileFlipMeasurement) return;
+    let panel = document.getElementById("mobile-flip-debug");
+    if (!panel) {
+      panel = document.createElement("pre"); panel.id = "mobile-flip-debug";
+      panel.style.cssText = "position:fixed;z-index:999;left:6px;bottom:6px;max-width:48vw;max-height:22vh;overflow:auto;margin:0;padding:6px;background:rgba(0,0,0,.82);color:#fff;font:10px/1.3 monospace;pointer-events:none";
+      document.body.append(panel);
+    }
+    panel.textContent = JSON.stringify(lastMobileFlipMeasurement);
+  }
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", () => {
+      if (activeMobileFlip) retargetMobileFlip(activeMobileFlip);
+    }, { passive: true });
   }
 
   function openCardScene() {
@@ -1740,28 +1929,145 @@
     });
   }
 
+  const mobileCaptureFontSpecs = [
+    { spec: '600 72px "Kanit"', sample: "สวัสดีปีใหม่ 2570" },
+    { spec: '400 48px "Kanit"', sample: "ขอให้ทุกท่านและครอบครัว" },
+    { spec: '400 31px "Kanit"', sample: "ด้วยความปรารถนาดีจากคณะผู้บริหาร" },
+    { spec: '600 44px "Kanit"', sample: "ชื่อ–นามสกุล ผู้บริหาร" },
+    { spec: '500 30px "Kanit"', sample: "ตำแหน่ง · อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้" },
+    { spec: '900 38px "Playfair Display"', sample: "Merry Christmas & Happy New Year" },
+    { spec: '800 30px "LINE Seed Sans TH"', sample: "อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้" }
+  ];
+
+  function debugCaptureEnabled() {
+    return new URLSearchParams(window.location.search).get("debug") === "1";
+  }
+
+  function updateCaptureDebug(canvas, lines) {
+    if (!debugCaptureEnabled()) return;
+    let panel = document.getElementById("mobile-capture-debug");
+    if (!panel) {
+      panel = document.createElement("pre");
+      panel.id = "mobile-capture-debug";
+      panel.style.cssText = "position:fixed;z-index:1000;right:6px;bottom:6px;max-width:min(92vw,520px);max-height:38vh;overflow:auto;margin:0;padding:8px;border:1px solid #f5c542;border-radius:8px;background:rgba(0,0,0,.88);color:#fff;font:10px/1.35 monospace;white-space:pre-wrap;pointer-events:none";
+      document.body.append(panel);
+    }
+    panel.textContent = [
+      `UA: ${navigator.userAgent}`,
+      `Canvas: ${canvas.width}x${canvas.height}`,
+      ...lines.map((line) => `${line.text} | font=${line.font} | loaded=${line.loaded} | width=${line.width.toFixed(2)} | align=${line.align} | x=${line.x}`)
+    ].join("\n");
+  }
+
+  function drawCenteredMobileText(ctx, text, cx, y, options, debugLines) {
+    const family = options.family;
+    const weight = options.weight || 400;
+    const maxWidth = options.maxWidth;
+    const minSize = options.minFontSize || 18;
+    const loaded = document.fonts.check(`${weight} ${options.size}px "${family}"`, text);
+    const selectedFamily = loaded ? `"${family}", sans-serif` : '"Noto Sans Thai", "Sarabun", sans-serif';
+    let size = options.size;
+    const fontAt = (px) => `${weight} ${px}px ${selectedFamily}`;
+    const measured = () => {
+      const width = ctx.measureText(text).width;
+      if (Number.isFinite(width) && width > 0) return width;
+      const count = window.Intl?.Segmenter
+        ? [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].length
+        : Array.from(text).length;
+      return count * size * .55;
+    };
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = fontAt(size);
+    let width = measured();
+    while (width > maxWidth && size > minSize) {
+      size -= 1;
+      ctx.font = fontAt(size);
+      width = measured();
+    }
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = options.color;
+    ctx.fillText(text, cx, y, maxWidth);
+    debugLines.push({ text, font: ctx.font, loaded, width, align: ctx.textAlign, x: cx });
+  }
+
+  function drawMobileFallbackCard(ctx, debugLines) {
+    const size = 1200;
+    const gradient = ctx.createLinearGradient(0, 0, size, size);
+    gradient.addColorStop(0, "#11784f"); gradient.addColorStop(1, "#043a2b");
+    ctx.fillStyle = gradient; ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = "#d5b541"; ctx.lineWidth = 18; ctx.strokeRect(22, 22, size - 44, size - 44);
+    ctx.strokeStyle = "rgba(242,211,113,.65)"; ctx.lineWidth = 3; ctx.strokeRect(48, 48, size - 96, size - 96);
+    roundedRect(ctx, 110, 125, 980, 420, 42, "#fffefa");
+    const cardLine = (text, y, font, maxWidth, color = "#105b43") => drawCenteredMobileText(ctx, text, 600, y, { ...font, color, maxWidth, minFontSize: 20 }, debugLines);
+    cardLine("สวัสดีปีใหม่ 2570", 225, { family: "Kanit", weight: 600, size: 72 }, 900);
+    cardLine("ขอให้ทุกท่านและครอบครัว", 330, { family: "Kanit", weight: 400, size: 48 }, 880);
+    cardLine("มีความสุข สุขภาพแข็งแรง", 400, { family: "Kanit", weight: 400, size: 48 }, 880);
+    cardLine("และสมหวังในทุกสิ่งตลอดปีใหม่นี้", 470, { family: "Kanit", weight: 400, size: 48 }, 880);
+    cardLine("ด้วยความปรารถนาดีจากคณะผู้บริหาร", 518, { family: "Kanit", weight: 400, size: 31 }, 900, "#82988e");
+    ctx.beginPath(); ctx.arc(600, 710, 105, 0, Math.PI * 2); ctx.fillStyle = "#edf2e8"; ctx.fill(); ctx.strokeStyle = "#d5b541"; ctx.lineWidth = 8; ctx.stroke();
+    ctx.fillStyle = "#b5c5bd"; ctx.beginPath(); ctx.arc(600, 682, 37, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(600, 770, 63, 42, 0, Math.PI, 0); ctx.fill();
+    cardLine("ชื่อ–นามสกุล ผู้บริหาร", 890, { family: "Kanit", weight: 600, size: 44 }, 1000, "#fff8e7");
+    cardLine("ตำแหน่ง · อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้", 945, { family: "Kanit", weight: 500, size: 30 }, 1040, "#e5c748");
+    cardLine("•  •  •", 1052, { family: "Georgia", weight: 600, size: 33 }, 1040, "#e8c248");
+    return ctx.canvas;
+  }
+
+  async function loadMobileCaptureFonts() {
+    const deadline = performance.now() + 2000;
+    const timeoutAtDeadline = (promise) => new Promise((resolve) => {
+      const timer = window.setTimeout(resolve, Math.max(0, deadline - performance.now()));
+      Promise.resolve(promise).then(() => { clearTimeout(timer); resolve(); }, () => { clearTimeout(timer); resolve(); });
+    });
+    let stylesheetReady = Promise.resolve();
+    if (!document.querySelector('link[data-line-seed-800]')) {
+      stylesheetReady = new Promise((resolve) => {
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.dataset.lineSeed800 = "";
+        link.href = "https://cdn.jsdelivr.net/fontsource/css/line-seed-sans-th@5.2.1/800.css";
+        link.onload = resolve;
+        link.onerror = resolve;
+        document.head.appendChild(link);
+      });
+    }
+    const fontLoads = mobileCaptureFontSpecs.map(({ spec, sample }) => document.fonts.load(spec, sample).catch(() => []));
+    await timeoutAtDeadline(Promise.all([stylesheetReady, ...fontLoads]));
+    await timeoutAtDeadline(document.fonts.ready);
+  }
+
   async function createMobileSceneCapture() {
-    await document.fonts.ready;
+    await loadMobileCaptureFonts();
     const canvas = document.createElement("canvas");
     canvas.width = 1080;
     canvas.height = 1920;
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) throw new Error("Canvas is unavailable for capturing Scene 4.");
     const background = loadedImages.get(CONFIG.GREEN_BACKGROUND);
+    if (background?.decode) await background.decode().catch(() => {});
     if (background) drawImageCover(ctx, background, 0, 0, canvas.width, canvas.height);
     else { ctx.fillStyle = "#06472f"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
 
     const card = state.selectedCard || readPersistedCard() || state.currentCard;
     const cardImage = card?.url ? loadedImages.get(card.url) : null;
-    const source = cardImage || drawFallbackCard();
+    if (cardImage?.decode) await cardImage.decode().catch(() => {});
+    const debugLines = [];
     const size = 700;
     const cardX = (canvas.width - size) / 2;
     const cardY = 650;
     ctx.save(); ctx.shadowColor = "rgba(0,0,0,.42)"; ctx.shadowBlur = 35; ctx.shadowOffsetY = 12;
     ctx.fillStyle = "#dfb84e"; ctx.fillRect(cardX - 4, cardY - 4, size + 8, size + 8); ctx.restore();
-    const scale = Math.min(size / source.width, size / source.height);
-    const dw = source.width * scale, dh = source.height * scale;
-    ctx.drawImage(source, cardX + (size - dw) / 2, cardY + (size - dh) / 2, dw, dh);
+    if (cardImage) {
+      const scale = Math.min(size / cardImage.naturalWidth, size / cardImage.naturalHeight);
+      const dw = cardImage.naturalWidth * scale, dh = cardImage.naturalHeight * scale;
+      ctx.drawImage(cardImage, cardX + (size - dw) / 2, cardY + (size - dh) / 2, dw, dh);
+    } else {
+      ctx.save(); ctx.translate(cardX, cardY); ctx.scale(size / 1200, size / 1200);
+      drawMobileFallbackCard(ctx, debugLines);
+      ctx.restore();
+    }
 
     const banner = elements.banner;
     const english = banner.querySelector(".banner-english")?.textContent.trim() || "Merry Christmas & Happy New Year";
@@ -1771,13 +2077,13 @@
     gold.addColorStop(0, "#f3cf63"); gold.addColorStop(.5, "#e2a933"); gold.addColorStop(1, "#d99a22");
     roundedRect(ctx, bx, by, bannerW, bannerH, 18, gold);
     ctx.strokeStyle = "#fff1c1"; ctx.lineWidth = 3; ctx.strokeRect(bx + 12, by + 12, bannerW - 24, bannerH - 24);
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillStyle = "#7a0f1c"; ctx.font = '900 38px "Playfair Display", Georgia, serif'; ctx.fillText(english, canvas.width / 2, by + 52, bannerW - 36);
-    ctx.fillStyle = "#3a2204"; ctx.font = '800 30px "LINE Seed Sans TH", sans-serif'; ctx.fillText(thai, canvas.width / 2, by + 101, bannerW - 36);
+    drawCenteredMobileText(ctx, english, canvas.width / 2, by + 52, { family: "Playfair Display", weight: 900, size: 38, minFontSize: 22, maxWidth: bannerW - 36, color: "#7a0f1c" }, debugLines);
+    drawCenteredMobileText(ctx, thai, canvas.width / 2, by + 111, { family: "LINE Seed Sans TH", weight: 800, size: 30, minFontSize: 20, maxWidth: bannerW - 36, color: "#3a2204" }, debugLines);
 
     // Use the live SVG artwork, scaled to sit below the card with its wheels on the rail.
-    drawCaptureTrackMobile(ctx, 1920);
-    await drawTrainMobile(ctx, 1920);
+    drawCaptureTrackMobile(ctx, 1910);
+    await drawTrainMobile(ctx, 1840);
+    updateCaptureDebug(canvas, debugLines);
     const blob = await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("PNG encoding failed.")), "image/png"));
     return new File([blob], "christmas-scene-2027.png", { type: "image/png" });
   }
