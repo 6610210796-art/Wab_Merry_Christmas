@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#102a21">
+  <meta name="description" content="Merry Christmas & Happy New Year 2027 — อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้">
+  <title>Merry Christmas &amp; Happy New Year — อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้ 2027</title>
+  <link rel="preload" as="image" href="assets/img/bg-lobby.webp" fetchpriority="high">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#127798;</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600&family=Playfair+Display:ital,wght@0,700;0,900;1,700&display=swap" rel="stylesheet">
+  <!-- LINE Seed Sans TH (Bold 700) for the banner's Thai line only -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/line-seed-sans-th@5.2.1/700.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script defer src="js/config.js"></script>
+  <script defer src="js/main.js"></script>
+</head>
+<body>
+  <div class="scene-backdrop" id="scene-backdrop" aria-hidden="true">
+    <div class="lobby-art" id="lobby-art">
+      <div class="lobby-lights"></div>
+      <div class="snowy-window"></div>
+      <div class="lobby-tree"><span class="tree-star">✦</span><i></i><i></i><i></i><b></b></div>
+      <div class="santa-art">🎅</div>
+      <div class="lobby-snow"></div>
+    </div>
+    <div class="green-art" id="green-art">
+      <div class="green-moon"></div>
+      <div class="rsp-mark"><strong>RSP</strong><small>REGIONAL SCIENCE PARK<br>SOUTH</small></div>
+      <div class="sky-star star-a">✦</div><div class="sky-star star-b">✧</div>
+      <div class="forest-line" aria-hidden="true"></div>
+      <div class="ground-snow"></div>
+    </div>
+  </div>
+
+  <canvas id="fireworks-canvas" aria-hidden="true"></canvas>
+
+  <section class="loading-screen" id="loading-screen" aria-live="polite">
+    <div class="loading-content">
+      <div class="loading-mark">✦</div>
+      <p>กำลังเตรียมความสุขสำหรับคุณ</p>
+      <div class="loading-track"><span id="loading-progress"></span></div>
+      <strong id="loading-percent">0%</strong>
+    </div>
+  </section>
+
+  <section class="splash-screen" id="splash-screen" aria-labelledby="splash-title" hidden>
+    <canvas id="snow-canvas" aria-hidden="true"></canvas>
+    <div class="splash-glow"></div>
+    <div class="splash-copy">
+      <p class="splash-eyebrow">REGIONAL SCIENCE PARK SOUTH</p>
+      <h1 id="splash-title" class="splash-title">Merry Christmas<br><em>&amp;</em> Happy New Year</h1>
+      <p class="splash-thai">อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้ <span>2027</span></p>
+      <button class="start-button" id="start-button" type="button">
+        <span>แตะเพื่อเริ่ม</span><small>TAP TO START</small>
+      </button>
+      <p class="flash-note">เว็บนี้มีแสงวาบจากพลุ <span>•</span> Contains flashing fireworks</p>
+    </div>
+  </section>
+
+  <div class="app-ui" id="app-ui" hidden>
+    <header class="title-banner" id="title-banner" aria-label="Merry Christmas and Happy New Year, อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้">
+      <svg class="banner-snow" viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="bannerSnowGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dbe9f5"/></linearGradient></defs><path fill="url(#bannerSnowGrad)" d="M0 18C14 6 30 4 45 11C58 17 66 7 82 6C98 5 104 15 118 14C132 13 138 3 155 3C172 3 178 13 192 14C206 15 214 6 230 7C246 8 252 16 266 15C280 14 288 8 300 13L300 18C294 22 288 22 284 18C278 25 268 25 264 18C256 22 250 21 246 18C240 26 230 26 226 18C218 22 212 21 208 18C200 25 190 25 186 18C178 22 172 21 168 18C162 26 152 26 148 18C140 22 134 21 130 18C124 25 114 25 110 18C102 22 96 21 92 18C86 26 76 26 72 18C64 22 58 21 54 18C48 25 38 25 34 18C26 22 20 21 16 18C10 22 5 21 0 18Z"/><ellipse class="snow-spark s1" cx="52" cy="8" rx="5" ry="2" fill="#ffffff"/><ellipse class="snow-spark s2" cx="140" cy="5" rx="4" ry="1.8" fill="#ffffff"/><ellipse class="snow-spark s3" cx="212" cy="8" rx="5" ry="2" fill="#ffffff"/><path class="snow-spark s4" d="M262 4l1.6 3.4L267 9l-3.4 1.6L262 14l-1.6-3.4L257 9l3.4-1.6z" fill="#ffffff"/></svg>
+      <div class="banner-corner corner-tl">❄</div><div class="banner-corner corner-tr">❄</div>
+      <div class="banner-corner corner-bl">❄</div><div class="banner-corner corner-br">❄</div>
+      <span class="banner-flake f1" aria-hidden="true">❄</span><span class="banner-flake f2" aria-hidden="true">❄</span><span class="banner-flake f3" aria-hidden="true">❄</span><span class="banner-flake f4" aria-hidden="true">❄</span><span class="banner-flake f5" aria-hidden="true">❄</span><span class="banner-flake f6" aria-hidden="true">❄</span>
+      <div class="banner-english">Merry Christmas <i>&amp;</i> Happy New Year</div>
+      <div class="banner-thai">อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้</div>
+    </header>
+
+    <div class="audio-controls" id="audio-controls">
+      <button class="audio-toggle" id="audio-toggle" type="button" aria-label="ปิดเสียงเพลง" aria-pressed="false" title="ปิด/เปิดเสียง">♫</button>
+      <label class="volume-label" for="volume-control">ระดับเสียง</label>
+      <input id="volume-control" type="range" min="0" max="1" step="0.05" value="0.55" aria-label="ระดับเสียงเพลง">
+    </div>
+
+    <main>
+      <section class="scene scene-one active" id="scene-one" aria-label="ฉากเลือกของขวัญ">
+        <div class="gift-layer" id="gift-layer"></div>
+        <div class="scene-hint">แตะกล่องของขวัญเพื่อเปิด <span>·</span> Tap a gift to open</div>
+      </section>
+
+      <section class="scene scene-two" id="scene-two" aria-label="ฉากเปิดของขวัญ" aria-hidden="true">
+        <div class="hold-bg" aria-hidden="true"></div>
+        <div class="coin-layer coin-layer-scene2" id="coin-layer-scene2" aria-hidden="true"></div>
+        <div class="open-stage">
+          <div class="open-gift" id="open-gift">
+            <div class="gift-beam"></div>
+            <div class="revealed-card-window" id="revealed-card-window">
+              <div class="card-wrapper" id="card-wrapper">
+                <div class="helper-sticker" id="helper-sticker" aria-hidden="true"><img id="helper-image" alt=""><span id="helper-fallback">🐶🎅</span></div>
+                <!-- The single held card (#train-card) is moved into this wrapper by JS while the gift opens, at its true final size scaled down by the wrapper transform. -->
+              </div>
+            </div>
+            <div class="gift-lid" id="gift-lid"></div>
+            <div class="gift-box-body"><span></span><i></i></div>
+            <div class="gift-bow"><i></i><b></b><i></i></div>
+            <div class="gift-shadow"></div>
+            <button class="continue-button" id="continue-instruction" type="button" role="button" tabindex="0" aria-label="แตะเพื่อไปต่อ" hidden><span>แตะเพื่อไปต่อ</span><small>TAP TO CONTINUE</small></button>
+          </div>
+          <button class="open-instruction" id="open-instruction" type="button">
+            <span>แตะเพื่อเปิดของขวัญ</span><small>TAP TO OPEN</small>
+          </button>
+        </div>
+      </section>
+
+      <section class="scene scene-three" id="scene-three" aria-label="การ์ดคำอวยพร">
+        <div class="card-display" id="card-display"></div>
+        <div class="card-actions">
+          <button class="action-button next-button" id="next-button" type="button"><span>ไปต่อ</span><small>NEXT</small></button>
+        </div>
+      </section>
+
+      <section class="scene scene-four" id="scene-four" aria-label="ฉากรถไฟปีใหม่">
+        <div class="train-track" aria-hidden="true"><div class="rail rail-top"></div><div class="rail rail-bottom"></div><div class="sleepers"></div></div>
+        <div class="train" id="train" aria-label="รถไฟคริสต์มาส 2027">
+          <svg class="train-svg" viewBox="0 0 1110 250" role="img" aria-label="รถจักรสีแดงและตู้ของขวัญ ต้นคริสต์มาส และตู้โดยสารสีเขียว">
+            <g class="train-car gift-car" transform="translate(675 30)">
+              <rect x="12" y="72" width="157" height="92" rx="8" fill="#81501f" stroke="#f4c54b" stroke-width="5"/>
+              <rect x="29" y="89" width="35" height="58" rx="4" fill="#c91e32"/><path d="M47 89v58M29 117h35" stroke="#ffd45b" stroke-width="8"/>
+              <rect x="80" y="89" width="34" height="58" rx="4" fill="#14734d"/><path d="M97 89v58M80 117h34" stroke="#e9c545" stroke-width="8"/>
+              <rect x="128" y="89" width="26" height="58" rx="4" fill="#2851a2"/><path d="M141 89v58" stroke="#fff1ba" stroke-width="7"/>
+              <path d="M0 164h180" stroke="#553716" stroke-width="14"/><circle cx="45" cy="177" r="20" class="wheel"/><circle cx="137" cy="177" r="20" class="wheel"/>
+            </g>
+            <g class="train-car tree-car" transform="translate(490 30)">
+              <rect x="4" y="146" width="185" height="18" rx="5" fill="#66421c" stroke="#e5b93f" stroke-width="4"/>
+              <path d="M98 45L51 146h94z" fill="#08784c" stroke="#f0d26c" stroke-width="4"/>
+              <path d="M98 70v71M76 102h45" stroke="#ffd449" stroke-width="6"/><circle cx="98" cy="43" r="9" fill="#ffe17a"/><circle cx="67" cy="126" r="5" fill="#ef4053"/>
+              <circle cx="47" cy="177" r="20" class="wheel"/><circle cx="145" cy="177" r="20" class="wheel"/>
+            </g>
+            <g class="train-car passenger-car" transform="translate(295 25)">
+              <rect x="0" y="67" width="192" height="102" rx="14" fill="#087247" stroke="#e9bf45" stroke-width="7"/>
+              <rect x="15" y="46" width="162" height="20" rx="9" fill="#f3c94e"/>
+              <rect x="22" y="91" width="42" height="42" rx="9" fill="#ffeaa1" class="lit-window"/><rect x="76" y="91" width="42" height="42" rx="9" fill="#ffeaa1" class="lit-window"/><rect x="130" y="91" width="42" height="42" rx="9" fill="#ffeaa1" class="lit-window"/>
+              <path d="M-9 169h210" stroke="#553716" stroke-width="14"/><circle cx="43" cy="180" r="20" class="wheel"/><circle cx="153" cy="180" r="20" class="wheel"/>
+            </g>
+            <g class="train-car locomotive" transform="translate(0 0)">
+              <rect x="0" y="86" width="267" height="92" rx="18" fill="#c8102e" stroke="#f3bd3e" stroke-width="7"/>
+              <rect x="26" y="26" width="112" height="65" rx="12" fill="#b90f2a" stroke="#f3bd3e" stroke-width="6"/>
+              <rect x="41" y="41" width="58" height="36" rx="7" fill="#fff0a7" class="lit-window"/>
+              <rect x="157" y="59" width="59" height="27" rx="6" fill="#70111f" stroke="#efbd45" stroke-width="4"/>
+              <rect x="172" y="20" width="31" height="44" rx="7" fill="#86202b" stroke="#f3bd3e" stroke-width="5"/>
+              <path d="M194 20V4" stroke="#f7cf4d" stroke-width="7"/><path d="M179 3q-25-20-4-29M195 2q20-18 2-29" fill="none" stroke="#d8e6e1" stroke-width="7" opacity=".6"/>
+              <circle cx="239" cy="111" r="18" fill="#fff6c2" stroke="#f6c43b" stroke-width="5"/>
+              <rect x="222" y="161" width="72" height="19" rx="7" fill="#75431d"/>
+              <path d="M0 179h292" stroke="#51351d" stroke-width="15"/><circle cx="45" cy="190" r="25" class="wheel"/><circle cx="130" cy="190" r="25" class="wheel"/><circle cx="231" cy="190" r="25" class="wheel"/>
+            </g>
+            <g class="year-sign">
+              <path d="M842 108h25" stroke="#d8bc70" stroke-width="4"/>
+              <rect x="866" y="52" width="218" height="108" rx="15" fill="#bd1029" stroke="#e7bb46" stroke-width="8"/>
+              <rect x="877" y="62" width="196" height="88" rx="10" fill="none" stroke="#ffe28a" stroke-width="2"/>
+              <text x="975" y="126" text-anchor="middle" fill="#ffda59" font-family="Playfair Display, Georgia, serif" font-size="66" font-weight="900">2027</text>
+            </g>
+          </svg>
+        </div>
+        <div class="train-card" id="train-card" aria-label="การ์ดคำอวยพรจากผู้บริหาร" hidden></div>
+        <div class="train-card-empty" id="train-card-empty" hidden>
+          <p>ยังไม่มีการ์ดคำอวยพร<br>กรุณาเลือกกล่องของขวัญก่อน</p>
+          <button class="action-button save-button" id="train-card-choose" type="button"><span>เลือกกล่องของขวัญ</span></button>
+        </div>
+        <div class="train-card-actions">
+          <button class="action-button save-button" id="save-button" type="button"><span>บันทึกภาพ</span><small>SAVE</small></button>
+          <button class="action-button back-button" id="choose-again-button" type="button"><span>เลือกกล่องอื่น</span><small>BACK</small></button>
+        </div>
+      </section>
+    </main>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+</body>
+</html>

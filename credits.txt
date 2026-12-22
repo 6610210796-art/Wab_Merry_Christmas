@@ -1,0 +1,5 @@
+Interface and gift/train artwork: custom HTML/CSS/SVG illustrations created for this project.
+Scene backgrounds and helper-dog illustrations: user-supplied assets from the project's Google Drive folder.
+Fonts: Playfair Display and Kanit, served by Google Fonts (subject to their respective licenses and availability).
+Audio: add public-domain compositions using recordings you are licensed to distribute. A public-domain composition does not automatically make a particular recording public domain.
+No executive greeting-card images or MP3 recordings were present in the supplied Drive folder; add organization-approved files in the folders documented in README.md.

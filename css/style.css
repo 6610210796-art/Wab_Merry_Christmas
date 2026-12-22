@@ -1,0 +1,1174 @@
+:root {
+  color-scheme: dark;
+  --gold: #f5c542;
+  --cream: #fff8e7;
+  --deep-green: #073c2b;
+  --scene-bg: #10251e;
+  /* Title plaque sizing (tune here): shrunk ~28% from the original design;
+     the pinned state additionally scales to .52 (and .40 in Scene 4). */
+  --banner-pad-y: 7px;
+  --banner-pad-x: 17px;
+  --banner-english-size: clamp(17px, 3.3vw, 49px);
+  --banner-thai-size: clamp(11px, 2vw, 27px);
+  --banner-bg-alpha: 0.82;
+  /* Gift-open sequence timeline (tune here): phase durations at 1x speed.
+     Every delay/duration in the opening animations is derived from these
+     divided by --open-speed (0.7 = slower, 1.5 = faster). Absolute phase
+     starts at 1x: prep 0s, lid .6s, light 1.8s, pop 3.2s, pull 4.6s,
+     exit 7.0s, box-out 4.6s, button starts at 8.0s. */
+  --open-speed: 1;
+  --open-prep: .6s; /* ช่วงเตรียมเปิด: กล่องสั่นเบาๆ */
+  --open-lid-start: .6s;
+  --open-lid: 1.8s; /* ช่วงฝาค่อยๆ เปิดจนสุดแล้วค้าง */
+  --open-light-start: 1.8s;
+  --open-light: 1.2s; /* ช่วงแสงออกจากกล่อง */
+  --open-pop-start: 3.2s;
+  --open-pop: 1.4s; /* ช่วงตัวละครโผล่ */
+  --open-pull-start: 4.6s;
+  --open-pull: 2.4s; /* ช่วงดึงการ์ดขึ้น+ขยาย */
+  --open-exit: .6s; /* ช่วงตัวละครทักทาย+ออก */
+  --open-box-out: .8s; /* ช่วงกล่อง+แสงจางหาย */
+  --open-exit-start: 7s;
+  --open-btn-delay: .4s; /* หน่วงก่อนปุ่มไปต่อโผล่ */
+  --open-btn-fade: .5s;
+  --expand-duration: 1.5s;
+  --box-fade-duration: .7s;
+  /* Scene 2 coin rain (tune here): pool caps, fall-time range, gold share. */
+  --coin-max-desktop: 22;
+  --coin-max-mobile: 12;
+  --coin-fall-min: 3.2s;
+  --coin-fall-max: 5.5s;
+  --coin-gold-ratio: 0.6;
+  --coin-min-scale-x: 0.55;
+  --coin-lanes-desktop: 15;
+  --coin-lanes-mobile: 8;
+  /* Showcase-hold scene (tune here): big centered card height, bright
+     blurred hold background. */
+  --hold-card-height: min(68vh, 640px);
+  --scene2-bg-blur: 2.5px;
+  --scene2-overlay-alpha: 0.22;
+  --scene2-bg-saturate: 1.1;
+  --hold-bg-blur: var(--scene2-bg-blur);
+  --hold-overlay-alpha: var(--scene2-overlay-alpha);
+  --hold-bg-saturate: var(--scene2-bg-saturate);
+  font-family: "Kanit", sans-serif;
+}
+@media (max-width: 700px) {
+  :root { --hold-card-height: min(62vh, 88vw); }
+}
+@media (max-height: 650px) {
+  :root { --hold-card-height: min(62vh, 640px); }
+}
+/* Tracks the wrapper scale during the rise so the sticker can
+   counter-scale and keep its painted size as the card grows. */
+@property --wrap-scale { syntax: "<number>"; inherits: true; initial-value: 1; }
+
+* { box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+  background: #101914;
+}
+
+body { color: var(--cream); }
+button, input { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+.scene-backdrop {
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(245, 188, 75, .21), transparent 40%),
+    linear-gradient(160deg, #162e36, #071b25 56%, #10211d);
+}
+
+.scene-backdrop.has-lobby-image #lobby-art > *,
+.scene-backdrop.has-green-image #green-art > * {
+  display: none !important;
+}
+.scene-backdrop.has-lobby-image #lobby-art::before,
+.scene-backdrop.has-lobby-image #lobby-art::after,
+.scene-backdrop.has-green-image #green-art::after {
+  display: none;
+}
+
+.lobby-art, .green-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transition: filter .65s ease, transform .65s ease;
+}
+
+.lobby-art {
+  /* Main lobby photo (source 0c98d21d.png, stored as webp): cover keeps it
+     sharp and undistorted at every viewport size. Anchored center top so
+     the gold star at the tree's top (starts ~19px into the image) is never
+     cropped on wider-than-16:9 screens — the crop falls on the bottom
+     snow instead. The CSS-art children underneath are only a fallback and
+     are hidden once this image is present (.has-lobby-image). JS also
+     sets the same image inline after preloading; this rule paints it
+     immediately. */
+  background-image: url("../assets/img/bg-lobby.webp");
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-color: #10251e;
+}
+
+.lobby-art::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 25%;
+  opacity: .46;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 5.2%, rgba(250, 208, 135, .23) 5.3% 5.45%, transparent 5.6% 6.7%),
+    radial-gradient(ellipse at 50% 12%, rgba(255, 235, 169, .14), transparent 50%);
+}
+
+.lobby-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(6, 12, 16, .08), rgba(4, 12, 20, .09));
+  pointer-events: none;
+}
+
+.lobby-lights {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 0;
+  height: 8%;
+  background: radial-gradient(circle, #ffe7a7 0 2px, transparent 4px) 0 0 / 46px 30px;
+  filter: drop-shadow(0 0 8px #f7c665);
+  opacity: .82;
+}
+
+.snowy-window {
+  position: absolute;
+  left: 13%;
+  right: 13%;
+  top: 5%;
+  height: 49%;
+  border: 2px solid rgba(231, 184, 107, .45);
+  border-bottom: 5px solid rgba(255, 236, 194, .8);
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, .35), 0 7px 22px rgba(12, 12, 9, .3);
+  background:
+    radial-gradient(circle at 22% 30%, rgba(255, 255, 255, .9) 0 1px, transparent 3px),
+    radial-gradient(circle at 77% 42%, rgba(255, 255, 255, .7) 0 1px, transparent 3px),
+    radial-gradient(circle at 60% 19%, rgba(255, 255, 255, .75) 0 1px, transparent 3px),
+    linear-gradient(90deg, transparent 49.5%, rgba(221, 193, 149, .34) 50%, transparent 50.5%);
+}
+
+.lobby-tree {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 9%;
+  width: min(41vw, 460px);
+  height: 70%;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 20px rgba(255, 180, 51, .38));
+}
+
+.lobby-tree i {
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  border-left: solid transparent;
+  border-right: solid transparent;
+  border-bottom: solid #145c45;
+  filter: drop-shadow(0 8px 8px rgba(0, 0, 0, .3));
+}
+.lobby-tree i:nth-of-type(1) { top: 10%; border-left-width: 62px; border-right-width: 62px; border-bottom-width: 30%; }
+.lobby-tree i:nth-of-type(2) { top: 29%; border-left-width: 104px; border-right-width: 104px; border-bottom-width: 34%; }
+.lobby-tree i:nth-of-type(3) { top: 50%; border-left-width: 150px; border-right-width: 150px; border-bottom-width: 38%; }
+.lobby-tree b { position: absolute; bottom: 1%; left: 43%; width: 14%; height: 18%; background: #654426; }
+.tree-star { position: absolute; top: 0; left: 50%; z-index: 2; transform: translateX(-50%); color: #ffe391; font-size: clamp(40px, 5vw, 74px); text-shadow: 0 0 20px #ffc942; }
+.lobby-tree::after {
+  content: "✦  •  ✧  •  ✦  •  ✧  •  ✦  •  ✧  •  ✦";
+  position: absolute;
+  inset: 20% 5%;
+  color: #ffd868;
+  font-size: clamp(12px, 1.5vw, 20px);
+  line-height: 3.8;
+  text-align: center;
+  text-shadow: 0 0 11px #ffd868;
+  word-spacing: 12px;
+}
+
+.santa-art {
+  position: absolute;
+  z-index: 2;
+  bottom: 8%;
+  right: 12%;
+  font-size: clamp(84px, 15vw, 190px);
+  filter: drop-shadow(0 12px 16px rgba(0, 0, 0, .45));
+}
+
+.lobby-snow {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 17%;
+  background: linear-gradient(180deg, #fff 0%, #dbe8ed 45%, #aebfc2 100%);
+  clip-path: polygon(0 23%, 12% 9%, 25% 24%, 39% 7%, 53% 19%, 71% 5%, 85% 22%, 100% 11%, 100% 100%, 0 100%);
+  box-shadow: 0 -12px 24px rgba(255, 255, 255, .4);
+}
+
+.green-art {
+  display: none;
+  background-image: url("../assets/img/bg-green.webp");
+  background-size: cover;
+  /* Anchor top so the RSP logo burned into the image's top-center is
+     never cropped away on wider-than-16:9 screens (the crop then falls
+     on the bottom foreground instead). The DOM .rsp-mark text remains
+     as the fallback logo when this image cannot load. */
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-color: #06472f;
+}
+.green-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, transparent 25%, rgba(0, 27, 21, .28) 100%);
+}
+.green-moon {
+  position: absolute;
+  z-index: 0;
+  width: min(42vw, 510px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  top: -19%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: radial-gradient(circle at 40% 40%, #fffce0 0 48%, #f6f0c1 68%, rgba(254, 247, 200, .3) 73%, transparent 76%);
+  box-shadow: 0 0 80px rgba(255, 255, 202, .4);
+}
+.rsp-mark {
+  position: absolute;
+  z-index: 2;
+  top: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #07130d;
+  text-shadow: 0 1px 3px rgba(255,255,255,.55);
+}
+.rsp-mark strong { font: 900 clamp(22px, 3.5vw, 42px)/.9 Arial, sans-serif; letter-spacing: -.08em; }
+.rsp-mark small { font: 700 clamp(5px, .56vw, 8px)/1.1 Arial, sans-serif; }
+.sky-star { position: absolute; z-index: 1; color: rgba(255,255,255,.9); text-shadow: 0 0 14px white; }
+.star-a { top: 20%; left: 14%; font-size: 30px; }.star-b { top: 29%; right: 13%; font-size: 42px; }
+.forest-line {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 7%;
+  height: 25%;
+  display: flex;
+  align-items: end;
+  justify-content: space-around;
+  background: repeating-linear-gradient(90deg, transparent 0 4%, rgba(255,255,255,.08) 4.1% 4.3%, transparent 4.4% 6%);
+}
+.forest-tree {
+  position: relative;
+  width: clamp(23px, 5vw, 68px);
+  height: var(--tree-height, 85%);
+  flex: 0 0 auto;
+  background: linear-gradient(150deg, transparent 42%, rgba(255,255,255,.95) 43% 46%, transparent 47%) 50% 0 / 100% 25%,
+              linear-gradient(30deg, transparent 42%, rgba(255,255,255,.86) 43% 46%, transparent 47%) 50% 0 / 100% 25%,
+              linear-gradient(150deg, transparent 42%, rgba(255,255,255,.95) 43% 46%, transparent 47%) 50% 25% / 100% 25%,
+              linear-gradient(30deg, transparent 42%, rgba(255,255,255,.86) 43% 46%, transparent 47%) 50% 25% / 100% 25%,
+              linear-gradient(150deg, transparent 42%, rgba(255,255,255,.95) 43% 46%, transparent 47%) 50% 50% / 100% 25%,
+              linear-gradient(30deg, transparent 42%, rgba(255,255,255,.86) 43% 46%, transparent 47%) 50% 50% / 100% 25%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 4px rgba(255,255,255,.5));
+  opacity: .88;
+}
+.forest-tree::after { content: ""; position: absolute; left: 48%; bottom: -3%; height: 17%; border-left: 2px solid rgba(255,255,255,.78); }
+.ground-snow {
+  position: absolute;
+  z-index: 1;
+  bottom: 0;
+  width: 100%;
+  height: 9%;
+  background: linear-gradient(#f5ffff, #b9d1d1);
+  clip-path: polygon(0 30%, 12% 10%, 28% 22%, 44% 5%, 62% 20%, 81% 6%, 100% 26%, 100% 100%, 0 100%);
+}
+
+#snow-canvas, #fireworks-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#snow-canvas { z-index: 1; }
+#fireworks-canvas { z-index: 4; will-change: transform; }
+
+.loading-screen, .splash-screen {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 20% 15%, rgba(105, 13, 27, .7), transparent 45%),
+    radial-gradient(ellipse at 82% 82%, rgba(6, 86, 54, .62), transparent 46%),
+    linear-gradient(145deg, #30070f, #100e12 52%, #06271d);
+}
+.loading-content { width: min(310px, 80vw); text-align: center; color: #fbe6aa; }
+.loading-mark { font-size: 38px; color: var(--gold); text-shadow: 0 0 24px #ffc744; }
+.loading-content p { margin: 8px 0 18px; }
+.loading-track { height: 5px; background: rgba(255,255,255,.18); border-radius: 8px; overflow: hidden; }
+.loading-track span { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #ffe8a0, #d89c25); transition: width .18s ease; }
+.loading-content strong { display: block; margin-top: 9px; font: 500 13px Arial, sans-serif; }
+.splash-screen { z-index: 10; overflow: hidden; }
+.splash-glow { position: absolute; width: min(65vw, 750px); height: min(44vw, 400px); background: radial-gradient(ellipse, rgba(227,164,50,.18), transparent 70%); }
+.splash-copy { position: relative; z-index: 1; text-align: center; padding: 24px; }
+.splash-eyebrow { margin: 0 0 16px; color: #d7aa41; font: 600 clamp(10px, 1.1vw, 14px) Arial, sans-serif; letter-spacing: .34em; }
+.splash-title {
+  margin: 0;
+  font: 700 clamp(38px, 6.1vw, 83px)/1.1 "Playfair Display", Georgia, serif;
+  color: #f5c542;
+  background: linear-gradient(105deg, #fff3b0, #f5c542 48%, #b8860b);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 4px rgba(40,0,0,.7));
+}
+.splash-title em { font-style: italic; }
+.splash-thai { margin: 14px auto 30px; max-width: 92vw; font-family: "Kanit", sans-serif; letter-spacing: normal; font-size: clamp(19px, 2vw, 27px); font-weight: 500; color: #E2E8F0; text-shadow: 0 2px 10px #000; overflow-wrap: break-word; }
+.splash-thai span { color: #D1D5DB; }
+.start-button {
+  min-width: 218px;
+  min-height: 76px;
+  padding: 12px 32px;
+  border: 1px solid #fff0a5;
+  border-radius: 999px;
+  background: linear-gradient(#fff0aa, #edb82d 65%, #ca8b18);
+  box-shadow: 0 0 28px rgba(255,202,67,.62), inset 0 2px 4px #fff9d8;
+  color: #34220a;
+  cursor: pointer;
+  font-size: 20px;
+  font-weight: 600;
+  transition: transform .2s, box-shadow .2s;
+}
+.start-button:hover { transform: translateY(-2px); box-shadow: 0 0 38px rgba(255,202,67,.82), inset 0 2px 4px #fff9d8; }
+.start-button small { display: block; font: 600 10px/1.3 Arial, sans-serif; letter-spacing: .2em; }
+.flash-note { margin: 24px 0 0; color: rgba(255,255,255,.63); font-size: 13px; }
+.flash-note span { padding: 0 7px; }
+
+.app-ui { position: fixed; z-index: 3; inset: 0; overflow: hidden; }
+.app-ui main, .scene { position: absolute; inset: 0; }
+.scene { display: none; overflow: hidden; }
+.scene.active { display: block; }
+.scene-one { z-index: 2; }
+.scene-two, .scene-three { z-index: 3; }
+.scene-four { z-index: 2; }
+.scene-backdrop.is-green .lobby-art { display: none; }
+.scene-backdrop.is-green .green-art { display: block; }
+/* Scenes 2-3 reuse the lobby photo blurred/dimmed. This filters the
+   backdrop layer itself (one static layer), never backdrop-filter on a
+   stacked overlay, which is what forces expensive per-frame re-blurs. */
+.scene-backdrop.is-blurred .lobby-art { filter: blur(var(--scene2-bg-blur)) brightness(1.03) saturate(var(--scene2-bg-saturate)); transform: scale(1.04); }
+
+.title-banner {
+  position: fixed;
+  z-index: 8;
+  top: 8px;
+  left: 17px;
+  width: fit-content;
+  max-width: min(90vw, 860px);
+  padding: var(--banner-pad-y) var(--banner-pad-x);
+  /* Centered via transform only (GPU-composited); pinned state scales down
+     from the top-left origin, so no top/left/width layout animation runs. */
+  transform: translate3d(calc(50vw - 17px - 50%), calc(50vh - 8px - 50%), 0) scale(1);
+  transform-origin: top left;
+  will-change: transform;
+  text-align: center;
+  border: 2px solid transparent;
+  border-radius: 5px;
+  outline: 1px solid #fff8dc;
+  outline-offset: -6px;
+  background:
+    linear-gradient(135deg, rgba(255,243,196,var(--banner-bg-alpha)) 0%, rgba(247,215,116,var(--banner-bg-alpha)) 30%, rgba(233,185,73,var(--banner-bg-alpha)) 60%, rgba(251,231,160,var(--banner-bg-alpha)) 100%) padding-box,
+    linear-gradient(135deg, #b8862b, #d9a441 50%, #8f6418) border-box;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.4), 0 0 12px rgba(255,215,106,0.4);
+  transition: transform .85s cubic-bezier(.2,.8,.2,1);
+  pointer-events: none;
+}
+/* Inline SVG snow drift along the plaque's top edge (markup in
+   index.html): rounded uneven bumps above, uneven drips hanging into the
+   gold below, a few twinkling highlights on the bumps. */
+.banner-snow {
+  position: absolute;
+  top: -10px;
+  left: 0;
+  width: 100%;
+  height: 22px;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px rgba(90, 70, 20, 0.25));
+  pointer-events: none;
+}
+.banner-snow .snow-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: snow-sparkle 2.6s ease-in-out infinite;
+}
+.banner-snow .snow-spark.s2 { animation-delay: -.9s; }
+.banner-snow .snow-spark.s3 { animation-delay: -1.7s; }
+.banner-snow .snow-spark.s4 { animation-delay: -.5s; }
+@keyframes snow-sparkle {
+  0%, 100% { opacity: .25; transform: scale(.7) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.15) rotate(20deg); }
+}
+/* One soft white shine sweep across the whole plaque every 7s. */
+.title-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  clip-path: inset(0 round 5px);
+  background: linear-gradient(105deg, transparent 42%, rgba(255,255,255,.38) 50%, transparent 58%);
+  background-size: 250% 100%;
+  animation: banner-shine 7s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes banner-shine {
+  0% { background-position: 120% 0; }
+  40%, 100% { background-position: -120% 0; }
+}
+.banner-flake {
+  position: absolute;
+  z-index: 5;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(90, 110, 140, .45);
+  pointer-events: none;
+  animation: banner-flake-drift 6s ease-in-out infinite;
+}
+.banner-flake.f1 { top: -16px; left: 8%; font-size: 14px; animation-delay: 0s; }
+.banner-flake.f2 { top: -10px; left: 30%; font-size: 11px; animation-delay: -2s; }
+.banner-flake.f3 { top: -18px; left: 55%; font-size: 13px; animation-delay: -4s; }
+.banner-flake.f4 { top: -9px; left: 76%; font-size: 10px; animation-delay: -1s; }
+.banner-flake.f5 { top: -13px; left: 90%; font-size: 12px; animation-delay: -3s; }
+.banner-flake.f6 { top: -11px; left: 44%; font-size: 9px; animation-delay: -5s; }
+@keyframes banner-flake-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: .95; }
+  50% { transform: translate3d(4px, 7px, 0) rotate(35deg); opacity: .65; }
+}
+.banner-english {
+  position: relative;
+  overflow: hidden;
+  max-width: 100%;
+  font: 900 var(--banner-english-size)/1.08 "Playfair Display", Georgia, serif;
+  white-space: nowrap;
+  letter-spacing: -.035em;
+  color: #8a1220;
+  text-shadow: 0 1px 0 rgba(255,255,255,0.6);
+}
+.banner-english i { font-style: italic; }
+/* Deep brown on the gold plaque, with a thin gold divider fading out at
+   both ends above the line. */
+.banner-thai {
+  margin-top: 6px;
+  font: 700 var(--banner-thai-size)/1.4 "LINE Seed Sans TH", sans-serif;
+  letter-spacing: normal;
+  color: #4a2c05;
+  text-shadow: 0 1px 0 rgba(255,255,255,0.5);
+  overflow-wrap: break-word;
+}
+.banner-thai::before {
+  content: "";
+  display: block;
+  width: 82%;
+  height: 1px;
+  margin: 0 auto 6px;
+  background: linear-gradient(90deg, transparent, #8f6418, transparent);
+}
+.banner-corner { position: absolute; color: #8f6418; font: 10px/1 serif; opacity: .95; }
+.corner-tl { top: 3px; left: 4px; }.corner-tr { top: 3px; right: 4px; }.corner-bl { bottom: 3px; left: 4px; }.corner-br { bottom: 3px; right: 4px; }
+.title-banner.pinned { transform: translate3d(0, 0, 0) scale(.52); }
+/* Scene 4 (green scene): plaque shrinks further and sits below the held
+   card's layer, so it can never cover the greeting card or its buttons. */
+/* Scene 4 keeps the exact Scene 1 pinned size (no extra shrink here);
+   only its layer drops below the held card. Extra shrink on short
+   screens lives in the max-height media queries below. */
+.app-ui.scene-is-green .title-banner { z-index: 4; }
+/* Short screens: shrink the pinned plaque further so its bottom edge stays
+   clear of the top-left gift row (whose bounce reaches ~6px above its
+   nominal spot). */
+@media (max-height: 650px) {
+  .title-banner.pinned { transform: translate3d(0, 0, 0) scale(.4); }
+}
+@media (max-height: 500px) {
+  .title-banner.pinned { transform: translate3d(0, 0, 0) scale(.34); }
+  .app-ui.scene-is-green .title-banner.pinned { transform: translate3d(0, 0, 0) scale(.28); }
+}
+
+.audio-controls { position: fixed; z-index: 9; top: max(14px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 9px; }
+.audio-toggle {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(245,197,66,.68);
+  border-radius: 50%;
+  background: rgba(8,28,25,.75);
+  color: #FFE9A8;
+  cursor: pointer;
+  box-shadow: 0 0 12px rgba(245,197,66,.45), 0 4px 16px rgba(0,0,0,.25);
+  transition: opacity .2s ease, border-color .2s ease, box-shadow .2s ease, color .2s ease;
+}
+.audio-toggle svg { width: 24px; height: 24px; display: block; }
+.audio-controls.is-muted .audio-toggle {
+  opacity: .6;
+  border-color: rgba(156,163,175,.55);
+  box-shadow: none;
+  color: #9CA3AF;
+}
+.volume-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+.audio-controls input { width: 84px; height: 44px; margin: 0; accent-color: #f5c542; cursor: pointer; transition: opacity .2s ease; }
+.audio-controls.is-muted input { opacity: .45; accent-color: #9ca3af; }
+
+.gift-layer { position: absolute; inset: 0; }
+.gift {
+  position: absolute;
+  z-index: 2;
+  width: clamp(48px, 6.4vw, 86px);
+  aspect-ratio: 1;
+  transform: translate3d(-50%, -50%, 0);
+  will-change: transform;
+  backface-visibility: hidden;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+  background: none;
+  filter: drop-shadow(0 5px 5px rgba(0,0,0,.42));
+  /* Hover zoom uses the independent `scale` property (transitioned here)
+     so it composes with the bounce animation's transform instead of
+     being overridden by it. */
+  transition: scale .25s ease, filter .25s ease;
+  opacity: 0;
+  /* Entrance drop + endless staggered float. Per-gift duration/delay come
+     from JS (--float-duration / --float-delay *-0.4s..-3.5s*), so no two
+     gifts move in sync. */
+  animation: gift-drop .72s cubic-bezier(.2,1.65,.45,1) forwards, giftFloatBounce var(--float-duration, 3s) cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  animation-delay: var(--drop-delay), var(--float-delay, 0s);
+}
+/* Ceiling rope for hanging gifts: a straight 2px golden cord from the top
+   edge of the screen (height reaches 24px past it, so the bounce can never
+   pull the top end into view) down to the bow knot at bottom: 87% (the
+   knot center). --rope-top (set per gift in JS) is the gift's center
+   distance from the screen top; the knot sits 37% of the gift height
+   above its center. The rope counter-rotates against the gift's bounce
+   (giftRopeBounce, same duration/delay/easing vars) so it stays vertical
+   while its lower end follows the bow. */
+.gift-hanger {
+  position: absolute;
+  left: 50%;
+  bottom: 87%;
+  width: 2px;
+  height: calc(var(--rope-top, 20vh) - 37% + 24px);
+  border-radius: 2px;
+  background: linear-gradient(to bottom, rgba(255, 235, 160, 0.25), rgba(255, 224, 130, 0.85));
+  box-shadow: 0 0 6px rgba(255, 224, 130, 0.45);
+  transform: translateX(-50%) rotate(calc(var(--tilt, 0deg) * -1));
+  transform-origin: 50% 100%;
+  animation: giftRopeBounce var(--float-duration, 3s) cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  animation-delay: var(--float-delay, 0s);
+}
+.gift.ground .gift-hanger { display: none; }
+.gift-box, .gift-lid-small { position: absolute; left: 8%; right: 8%; background: var(--gift-body); border-radius: 4px; }
+.gift-box { top: 27%; bottom: 4%; box-shadow: inset 0 3px 3px rgba(255,255,255,.28), 0 4px 8px rgba(0,0,0,.18); }
+.gift-lid-small { height: 27%; top: 17%; left: 2%; right: 2%; z-index: 1; background: var(--gift-lid); border-radius: 5px; }
+.gift-ribbon-v { position: absolute; z-index: 2; top: 17%; bottom: 4%; left: 43%; width: 15%; background: var(--gift-ribbon); }
+.gift-ribbon-h { position: absolute; z-index: 2; top: 53%; left: 2%; right: 2%; height: 13%; background: var(--gift-ribbon); }
+/* Classic symmetrical flat SVG bow: two mirrored loops with a small inner
+   loop detail and a rounded center knot, centered exactly on the vertical
+   ribbon (left 50%) with its base snug on the lid's top edge. */
+.gift-bow-small { position: absolute; z-index: 3; width: 44%; aspect-ratio: 100 / 40; top: 3%; left: 50%; transform: translateX(-50%); }
+.gift-bow-small svg { display: block; width: 100%; height: 100%; }
+.gift-bow-small .bow-loop, .gift-bow-small .bow-knot { fill: var(--gift-ribbon); }
+.gift-bow-small .bow-inner { fill: rgba(0, 0, 0, .18); }
+.gift.top { z-index: 3; }
+.gift.balcony { width: clamp(43px, 5.2vw, 70px); }
+.gift.shelf { width: clamp(53px, 6.1vw, 81px); }
+.gift.ground { width: clamp(60px, 7.3vw, 96px); transform: translate3d(-50%, -50%, 0) rotate(var(--tilt, 0deg)); }
+.gift.ground .gift-box { top: 30%; }
+/* Float bounce (in the base .gift rule) now provides the gentle sway for
+   hanging gifts too, rotating around the hanger point. */
+.gift.is-hanging { transform-origin: 50% -23px; }
+.gift:focus-visible { outline: 3px solid #fff0a5; outline-offset: 5px; }
+.gift:hover, .gift:focus-visible { z-index: 5; scale:1.12; filter: drop-shadow(0 0 13px #ffe16d); }
+.gift:active { scale: 1.12; }
+.scene-hint {
+  position: absolute;
+  z-index: 4;
+  bottom: max(15px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 17px;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 99px;
+  background: rgba(12,16,19,.45);
+  color: rgba(255,255,255,.9);
+  font-size: clamp(12px, 1.2vw, 16px);
+  white-space: nowrap;
+  text-shadow: 0 1px 5px #000;
+}
+.scene-hint span { color: #f5c542; padding: 0 5px; }
+
+.open-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; padding: 90px 20px 28px; }
+.scene-two::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: rgba(5, 10, 25, var(--scene2-overlay-alpha));
+  will-change: transform, opacity;
+  transform: translateZ(0);
+  transition: none;
+}
+/* Bright-so​ft hold background: the lobby photo heavily blurred and
+   warmed, crossfaded in while the card rises (see .hold-bg-on in JS).
+   The ::before overlay lightens to a faint tint over it so the tree and
+   warm lights stay visible; the card's own shadow keeps it popping. */
+.scene-two.hold-bg-on::before { background-color: rgba(5, 10, 25, var(--scene2-overlay-alpha)); z-index: 1; }
+.hold-bg { display:none; }
+.open-gift { --card-rise: calc(min(45vw, 390px) * .56); position: relative; width: min(45vw, 390px); aspect-ratio: 1; margin-top: 5vh; filter: drop-shadow(0 14px 24px rgba(0,0,0,.38)); will-change: transform, opacity; }
+.gift-box-body {
+  position: absolute;
+  /* Above the card window (7) and helper sticker (8) so both emerge from
+     behind the box front instead of sliding over it. */
+  z-index: 9;
+  left: 12%; right: 12%; bottom: 8%; height: 58%;
+  overflow: hidden;
+  border-radius: 10px 10px 22px 22px;
+  background: var(--selected-body, #2450a0);
+  box-shadow: inset 0 10px 12px rgba(255,255,255,.14), inset 0 -9px 16px rgba(0,0,0,.18);
+}
+.gift-box-body span { position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); width: 15%; background: var(--selected-ribbon,#fff); }
+.gift-box-body i { position: absolute; top: 47%; left: 0; right: 0; height: 15%; background: var(--selected-ribbon,#fff); }
+.gift-lid {
+  position: absolute;
+  z-index: 10;
+  left: 50%; transform: translateX(-50%);
+  width: 82.08%; /* 108% of the 76%-wide body: equal overhang both sides */
+  bottom: calc(66% - 3px); height: 20%;
+  border-radius: 13px 13px 0 0;
+  background: var(--selected-lid,#3764bd);
+  transform-origin: 12% 100%;
+  box-shadow: inset 0 7px 7px rgba(255,255,255,.17), 0 5px 10px rgba(0,0,0,.24);
+  /* No transition on the closed state: the flip-away transition lives on
+     .opened only, so resetting the gift snaps the lid shut instantly. */
+}
+.gift-lid::after { content:""; position:absolute; left:50%; transform:translateX(-50%); top:0; width:13.9%; height:100%; background:var(--selected-ribbon,#fff); }
+.gift-bow { position:absolute; z-index:11; bottom:78%; left:50%; transform:translateX(-50%); width:28%; height:19%; }
+.gift-bow i { position:absolute; top:0; width:48%; height:70%; border-radius:80% 30% 70% 30%; background:var(--selected-ribbon,#fff); }
+.gift-bow i:first-child { left:0; transform:rotate(-25deg); }.gift-bow i:last-child { right:0; transform:rotate(25deg) scaleX(-1); }
+.gift-bow b { position:absolute; left:42%; top:31%; width:18%; height:28%; border-radius:50%; background:var(--selected-ribbon,#fff); }
+.gift-shadow { position:absolute; z-index:0; bottom:3%; left:15%; width:70%; height:9%; border-radius:50%; background:radial-gradient(ellipse at center, rgba(0,0,0,.38), transparent 70%); }
+.gift-beam { position:absolute; z-index:1; bottom:53%; left:2%; right:2%; height:100%; opacity:0; background:radial-gradient(ellipse at 50% 80%, rgba(255,241,147,.85), rgba(255,194,61,.25) 35%, transparent 70%); transform:scale(.3); transition:opacity calc(var(--open-light) * .6667 / var(--open-speed)) ease-out,transform calc(var(--open-light) * .6667 / var(--open-speed)) ease-out; }
+.gift-beam::after { content:""; position:absolute; inset:0; opacity:0; pointer-events:none; background:
+  radial-gradient(circle 3px at 30% 72%, rgba(255,244,190,.95), transparent 4px),
+  radial-gradient(circle 2px at 45% 58%, rgba(255,240,180,.9), transparent 3px),
+  radial-gradient(circle 4px at 55% 66%, rgba(255,246,200,.95), transparent 5px),
+  radial-gradient(circle 2px at 65% 52%, rgba(255,240,180,.9), transparent 3px),
+  radial-gradient(circle 3px at 40% 42%, rgba(255,244,190,.85), transparent 4px),
+  radial-gradient(circle 2px at 60% 38%, rgba(255,240,180,.85), transparent 3px),
+  radial-gradient(circle 3px at 50% 28%, rgba(255,244,190,.8), transparent 4px),
+  radial-gradient(circle 2px at 35% 32%, rgba(255,240,180,.8), transparent 3px),
+  radial-gradient(circle 2px at 70% 62%, rgba(255,244,190,.85), transparent 3px),
+  radial-gradient(circle 3px at 25% 52%, rgba(255,244,190,.85), transparent 4px); background-repeat:no-repeat; }
+/* The card and the dog/Santa sticker form ONE unit (.card-wrapper) that
+   rises out of the box together: the sticker sits on the card's top edge
+   overlapping it by 18px (paws/hands gripping the edge) via a negative
+   margin, and both are hidden below the window's bottom edge (the box
+   mouth) until the wrapper slides up. Only the wrapper animates, so the
+   sticker can never drift ahead of or lag behind the card. The window is
+   a mask tall enough for card + sticker together. */
+.revealed-card-window { position:absolute; z-index:7; left:22%; right:22%; bottom:58%; height:calc(var(--card-rise) * 2.05); overflow:hidden; will-change:transform,opacity; }
+.card-wrapper { position:absolute; left:50%; bottom:0; width:100%; display:flex; flex-direction:column; align-items:center; transform:translate3d(-50%,101%,0); transform-origin:50% 100%; will-change:transform,opacity; }
+.card-wrapper.is-expanding { position:fixed; z-index:30; margin:0; transform-origin:0 0; transition:transform var(--expand-duration) cubic-bezier(0.22, 1, 0.36, 1); will-change:transform,opacity; }
+/* The one held card (.train-card) rides inside the wrapper during the
+   opening animation, laid out at its true final size (inline width/height
+   set by JS from the measured Scene 4 rect) and scaled down as part of the
+   wrapper — so its content keeps the exact final proportions at every
+   moment. Static here (its Scene 4 rule is absolute-centered); z-index 1
+   keeps it under the sticker (z-index 2) at their overlap, as before. */
+.card-wrapper > .train-card { position:relative; left:auto; top:auto; transform:none; flex:none; z-index:1; }
+.helper-sticker { position:relative; z-index:2; width:96%; aspect-ratio: var(--helper-ratio, 1.15); margin-bottom:calc(-18px / var(--card-hold-scale, 1)); flex:none; display:flex; align-items:center; justify-content:center; opacity:1; font-size:clamp(44px,7vw,86px); filter:drop-shadow(0 6px 5px rgba(0,0,0,.35)); transition:opacity .6s ease; scale:calc(var(--card-box-scale, 1) / var(--wrap-scale, 1) * var(--sticker-keep, 1)); transform-origin:50% 100%; }
+.helper-sticker.helper-fading { opacity:0; transition:opacity .8s ease; }
+.helper-sticker span { line-height:1; }
+.helper-sticker img { width:100%; height:auto; display:none; }
+.helper-sticker.has-image img { display:block; }.helper-sticker.has-image span { display:none; }
+/* Split-half pop: the diecut is shown through two clipped halves (built by
+   JS at open time) so Santa and the cat can surface 0.12s apart. */
+.helper-sticker.is-split > img { display:none !important; }
+.helper-half { position:absolute; top:0; bottom:0; width:50%; overflow:hidden; pointer-events:none; }
+.helper-half.half-left { left:0; }
+.helper-half.half-right { right:0; }
+.helper-sticker .helper-half img { position:absolute; top:0; width:200%; max-width:none; height:100%; object-fit:fill; display:block; }
+.helper-half.half-left img { left:0; }
+.helper-half.half-right img { right:0; }
+.open-instruction { position:relative; z-index:8; display:flex; flex-direction:column; align-items:center; margin-top:20px; padding:8px 18px; border:0; border-radius:30px; color:#fff8e7; background:rgba(8,12,16,.47); text-shadow:0 2px 5px #000; cursor:pointer; font-size:clamp(16px,1.6vw,22px); animation:tap-open-pulse 1.6s ease-in-out infinite; }
+.open-instruction small { font:600 10px Arial,sans-serif; letter-spacing:.16em; opacity:.72; }
+.open-instruction[hidden] { display:none; }
+/* "Tap to continue" pill under the gift, shown during the showcase hold.
+   Same pill look as .open-instruction, absolutely placed below the gift
+   (so the gift group never shifts when it appears), centered via the
+   independent translate property so the pulse scale never fights it.
+   Fades in over .4s when .is-visible is added; fades out over .2s. */
+.continue-button { position:absolute; z-index:8; left:50%; translate:-50% 0; top:calc(100% + 28px); display:flex; flex-direction:column; align-items:center; padding:8px 18px; border:0; border-radius:30px; color:#fff8e7; background:rgba(8,12,16,.47); text-shadow:0 2px 5px #000; cursor:pointer; font-family:inherit; font-size:clamp(16px,1.6vw,22px); opacity:0; pointer-events:none; transition:opacity var(--open-btn-fade) ease; animation:continue-pulse 1.6s ease-in-out infinite; }
+.continue-button small { font:600 10px Arial,sans-serif; letter-spacing:.16em; opacity:.72; }
+.continue-button.is-visible { opacity:1; pointer-events:auto; transition:opacity var(--open-btn-fade) ease; }
+.continue-button[hidden] { display:none; }
+@keyframes continue-pulse { 0%,100% { transform:scale(1); } 50% { transform:scale(1.04); } }
+/* Short screens: shrink the pill and tuck it closer under the gift so it
+   always fits fully on screen (the gap under the box is tighter there). */
+@media (max-height: 650px) {
+  .continue-button { top: calc(100% + 8px); padding: 5px 12px; font-size: 14px; }
+  .continue-button small { font-size: 8px; }
+}
+/* Scene 2 coin rain: a fixed pool of oval coins (same gold/silver look
+   as the Scene 3 celebration coins) falling straight down behind the
+   gift/card during the pull-up and the showcase hold. Coins fall with
+   translateY only (linear), glint via a gentle scaleX oscillation that
+   never goes below --coin-min-scale-x (so they always read as round
+   coins, never edge-on slivers), and sparkle via a thin highlight band
+   sweeping across the face. Positions/durations are per-coin inline
+   custom properties set by the lane builder in main.js. The layer sits
+   above the hold background but below the gift stage, so coins never
+   cover the card's text. */
+.scene-two .coin-layer-scene2 { position:absolute; z-index:1; inset:0; overflow:hidden; pointer-events:none; transition:opacity .8s ease; }
+.scene-two .open-stage { z-index:2; }
+.coin-layer-scene2.is-fading { opacity:0; }
+.coin-layer-scene2.is-fading .coin2 { animation-iteration-count:1; }
+.coin2 { position:absolute; top:-40px; border:1px solid rgba(255,255,255,.65); border-radius:50%; opacity:0; background-repeat:no-repeat; background-size:220% 100%, 100% 100%; animation-fill-mode:both; }
+.coin2.gold { background:linear-gradient(100deg, transparent 35%, rgba(255,255,255,.8) 50%, transparent 65%), linear-gradient(110deg,#fff1a8,#ffd24a 55%,#c98a1b); }
+.coin2.silver { background:linear-gradient(100deg, transparent 35%, rgba(255,255,255,.85) 50%, transparent 65%), linear-gradient(110deg,#ffffff,#d9dde3 55%,#9aa3ad); }
+.coin-layer-scene2.is-raining .coin2 { opacity:var(--coin-opacity, 1); animation:coin2-fall var(--fall-dur, 4.5s) linear infinite, coin2-flip var(--flip-dur, 2s) ease-in-out infinite, coin2-shine var(--shine-dur, 2.8s) linear infinite; will-change:transform,opacity; }
+.coin-layer-scene2.is-raining .coin2-off { display:none; }
+.coin-layer-scene2.is-paused .coin2 { animation-play-state:paused; }
+@keyframes coin2-fall {
+  0% { transform:translateY(-6vh); opacity:0; }
+  8% { opacity:var(--coin-opacity, 1); }
+  100% { transform:translateY(107vh); opacity:var(--coin-opacity, 1); }
+}
+@keyframes coin2-flip {
+  0%, 100% { scale:1 1; }
+  50% { scale:var(--coin-min-scale-x, .55) 1; }
+}
+@keyframes coin2-shine {
+  from { background-position:130% 0, 0 0; }
+  to { background-position:-30% 0, 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coin-layer-scene2 { display:none; }
+}
+/* Phase A (0-0.6s): lid and bow flip up with ease-out, then sink and
+   fade away like they were flicked off — never vanishing in one frame. */
+/* Phase 2: the lid hinges slowly open (about its existing bottom-left
+   origin) to ~58 degrees and STAYS open and visible through the light,
+   pop and pull phases — it only leaves with the box in phase 7. The bow
+   shares the same hinge point (its origin is expressed in bow-box
+   percentages so both rotate rigidly together). */
+@keyframes lidOpen {
+  0% { transform: translateX(-50%) rotate(0deg); }
+  100% { transform: translateX(-50%) rotate(-58deg); }
+}
+@keyframes bowOpen {
+  0% { transform: translateX(-50%) rotate(0deg); }
+  100% { transform: translateX(-50%) rotate(-58deg); }
+}
+.open-gift.opened { animation: giftShake calc(var(--open-prep) / var(--open-speed)) ease-in-out both; }
+@keyframes giftShake {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(1.5deg); }
+  50% { transform: rotate(-1.5deg); }
+  75% { transform: rotate(1deg); }
+  100% { transform: rotate(0deg); }
+}
+.open-gift.opened .gift-lid { animation: lidOpen calc(var(--open-lid) / var(--open-speed)) cubic-bezier(.42,0,.58,1) calc(var(--open-prep) / var(--open-speed)) both; will-change: transform, opacity; }
+.open-gift.opened .gift-bow { animation: bowOpen calc(var(--open-lid) / var(--open-speed)) cubic-bezier(.42,0,.58,1) calc(var(--open-prep) / var(--open-speed)) both; transform-origin: -61% 163%; will-change: transform, opacity; }
+/* Phase 3: warm light rises out of the box from mid-lid-open, brightens
+   over the first two-thirds of the light phase (with tiny sparkles
+   drifting up), then holds soft and steady until the box-out fade. */
+.open-gift.opened .gift-beam { opacity:1; transform:scale(1); animation:beamIn calc(var(--open-light) / var(--open-speed)) ease-out calc((var(--open-prep) + var(--open-lid) * .6667) / var(--open-speed)) both; }
+@keyframes beamIn { 0% { opacity:0; transform:scale(.35); } 67% { opacity:1; transform:scale(1); } 100% { opacity:1; transform:scale(1); } }
+.open-gift.opened .gift-beam::after { animation:beamSparkles calc(var(--open-light) / var(--open-speed)) ease-out calc((var(--open-prep) + var(--open-lid) * .6667) / var(--open-speed)) both; }
+@keyframes beamSparkles { 0% { opacity:0; transform:translateY(26px); } 30% { opacity:.9; } 100% { opacity:.55; transform:translateY(-46px); } }
+/* The gift box stays fully opaque through the pop phase, then fades as
+   the card starts to rise. The helper stays attached through the hold. */
+/* Phases 4-5 (pop 3.2s, pull 4.6-7.0s of the 7s master timeline):
+   the wrapper first rises just enough for the characters to emerge
+   (45.7% -> 65.7% stops, card top reaching the box mouth), then the card
+   exits the box and grows to hold size (65.7% -> 100%) in one continuous
+   ease-in-out motion. The window mask grows/descends in sync during the
+   growth segment (windowGrow) so the mask bottom always coincides with
+   the card bottom — the card is never clipped mid-way and lands exactly
+   at the computed hold rect. --wrap-scale (registered custom property,
+   animated in windowGrow) tracks the effective wrapper scale so the
+   sticker counter-scale keeps its painted size. Animations live only
+   on .opened, so resetting the gift snaps shut at once. */
+@keyframes wrapperRise {
+  0% { transform: translate3d(-50%, 101%, 0) scale(var(--card-box-scale, 1)); }
+  45.7% { transform: translate3d(-50%, 101%, 0) scale(var(--card-box-scale, 1)); }
+  65.7% { transform: translate3d(-50%, var(--rise-emerge-pct, 36%), 0) scale(var(--card-box-scale, 1)); }
+  84.6% { transform: translate3d(-50%, 0%, 0) scale(var(--card-box-scale, 1)); }
+  100% { transform: translate3d(-50%, 0%, 0) scale(var(--card-box-scale, 1)); }
+}
+/* The mask window itself grows (uniform scale about its top-center,
+   plus a translate) only during the final growth segment, carrying the
+   wrapper at constant in-box scale up to hold size. */
+@keyframes windowGrow {
+  0% { --wrap-scale: var(--card-box-scale, 1); transform: translate3d(0,0,0) scale(1,1); }
+  45.7% { --wrap-scale: var(--card-box-scale, 1); transform: translate3d(0,0,0) scale(1,1); }
+  65.7% { --wrap-scale: var(--card-box-scale, 1); transform: translate3d(0,0,0) scale(1,1); }
+  84.6% { --wrap-scale: var(--card-box-scale, 1); transform: translate3d(0,0,0) scale(1,1); }
+  100% { --wrap-scale: var(--card-hold-scale, 1); transform: translate3d(0, var(--window-end-ty, 0px), 0) scale(var(--window-end-scale, 1), var(--window-end-scale, 1)); }
+}
+.open-gift.opened .revealed-card-window { animation: windowGrow calc((var(--open-prep) + var(--open-lid) + var(--open-light) * .4444 + var(--open-pop) + var(--open-pull)) / var(--open-speed)) cubic-bezier(.45,0,.55,1) both; transform-origin: 50% 0%; }
+@keyframes helperPop {
+  0% { transform: translateY(46%); }
+  45% { transform: translateY(-3%); }
+  62% { transform: translateY(1.5%); }
+  80% { transform: translateY(-1.5%); }
+  100% { transform: translateY(0); }
+}
+@keyframes helperBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+.open-gift.opened .card-wrapper { animation: wrapperRise calc((var(--open-prep) + var(--open-lid) + var(--open-light) * .4444 + var(--open-pop) + var(--open-pull)) / var(--open-speed)) cubic-bezier(.45,0,.55,1) both; will-change: transform, opacity; }
+/* During the showcase hold the whole sticker keeps a very gentle bob;
+   the halves pop in staggered by .12s, then the bob (delayed until the
+   pop ends) takes over the parent transform. */
+.open-gift.opened .helper-sticker { animation: helperBob 2s ease-in-out calc((var(--open-prep) + var(--open-lid) + var(--open-light) * .4444 + var(--open-pop)) / var(--open-speed)) infinite; will-change: transform, opacity; }
+.open-gift.opened .helper-sticker:not(.is-split) { animation: helperPop calc(var(--open-pop) / var(--open-speed)) cubic-bezier(.22,1,.36,1) calc(var(--open-pop-start) / var(--open-speed)) both, helperBob 2s ease-in-out calc((var(--open-pop-start) + var(--open-pop)) / var(--open-speed)) infinite; }
+.open-gift.opened .helper-sticker.is-split .helper-half.half-left { animation: helperPop calc(var(--open-pop) / var(--open-speed)) cubic-bezier(.22,1,.36,1) calc(var(--open-pop-start) / var(--open-speed)) both; }
+.open-gift.opened .helper-sticker.is-split .helper-half.half-right { animation: helperPop calc(var(--open-pop) / var(--open-speed)) cubic-bezier(.22,1,.36,1) calc((var(--open-pop-start) + .15s) / var(--open-speed)) both; }
+/* Keep the helper attached to the card during the hold; it fades only
+   when the user continues and JS adds .helper-fading. */
+.open-gift.box-fading .gift-box-body, .open-gift.box-fading .gift-shadow { opacity:0; transform:translateY(30px); transition:transform calc(var(--open-box-out) / var(--open-speed)) ease-out, opacity calc(var(--open-box-out) / var(--open-speed)) ease-out; }
+.open-gift.box-fading .gift-lid { animation: lidSink calc(var(--open-box-out) / var(--open-speed)) ease-out both; }
+.open-gift.box-fading .gift-bow { animation: bowSink calc(var(--open-box-out) / var(--open-speed)) ease-out both; }
+.open-gift.box-fading .gift-beam { animation: beamOut calc(var(--open-box-out) / var(--open-speed)) ease-out both; }
+@keyframes lidSink { from { opacity:1; transform: translateX(-50%) translateY(0) rotate(-58deg); } to { opacity:0; transform: translateX(-50%) translateY(30px) rotate(-58deg); } }
+@keyframes bowSink { from { opacity:1; transform: translateX(-50%) translateY(0) rotate(-58deg); } to { opacity:0; transform: translateX(-50%) translateY(30px) rotate(-58deg); } }
+@keyframes beamOut { from { opacity:1; transform:scale(1); } to { opacity:0; transform:scale(.8); } }
+/* Phase D hand-off (Scene 2 -> green Scene 4): while JS scales the
+   wrapper from its pull-up spot to the exact held-card rect, the box
+   below fades out sinking 26px, Scene 2 fades out over the green scene
+   underneath, and Scene 4's own elements fade in staggered — a single
+   crossfade, no hard cut. */
+.open-gift.expanding .gift-box-body { opacity:0; transform:translateY(26px); transition:transform var(--box-fade-duration) ease-in, opacity var(--box-fade-duration) ease-in; }
+.open-gift.expanding .gift-shadow { opacity:0; transform:translateY(26px); transition:transform var(--box-fade-duration) ease-in, opacity var(--box-fade-duration) ease-in; }
+.open-gift.expanding .gift-beam { opacity:0; transform:scale(.6); transition:opacity var(--box-fade-duration) ease-in, transform var(--box-fade-duration) ease-in; }
+#scene-two.fading-out { opacity: 0; transition: opacity .7s ease; }
+.scene-four.entering .train-track { animation: sceneFadeIn .6s ease both; }
+.scene-four.entering .train { animation: train-pass 26s linear infinite, sceneFadeIn .6s ease .15s both; }
+.scene-four.entering .train-card-actions { animation: sceneFadeIn .6s ease .3s both; }
+.scene-four.entering .train-card-empty { animation: sceneFadeIn .6s ease .3s both; }
+@keyframes sceneFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.scene-three { display:none; align-items:center; justify-content:center; flex-direction:column; gap:17px; padding:95px 16px max(16px, env(safe-area-inset-bottom)); }
+.scene-three.active { display:flex; }
+.scene-three::before {
+  content:"";
+  position:absolute;
+  z-index:0;
+  inset:0;
+  background:rgba(15, 18, 22, 0.8);
+  will-change: transform, opacity;
+  transform: translateZ(0);
+}
+.card-display { width:min(calc(100vh - 170px), 82vw, 620px); flex:0 0 auto; max-height:80vh; aspect-ratio:1; border:1px solid rgba(245,197,66,.8); box-shadow:0 15px 48px rgba(0,0,0,.4),0 0 24px rgba(255,209,94,.12); overflow:hidden; background:#075238; }
+.card-display img, .train-card img { display:block; width:100%; height:100%; object-fit:contain; }
+.card-display { position:relative; z-index:1; }
+.card-actions { position:relative; z-index:1; }
+.coin-layer { position:absolute; z-index:0; inset:0; overflow:hidden; pointer-events:none; }
+.coin {
+  position:absolute;
+  top:-38px;
+  width:19px;
+  height:25px;
+  border:2px solid rgba(255,255,255,.66);
+  border-radius:50%;
+  background:linear-gradient(110deg,#fff1a7,#d49716 55%,#fff4bf);
+  box-shadow:0 0 8px rgba(255,218,101,.48);
+  /* JS sets a 12-15s duration with a negative delay (already mid-fall on
+     entry); infinite loops keep the rain going for the whole Scene 3
+     visit instead of ending after one pass. Removed on scene exit. */
+  animation:coin-fall linear infinite;
+  will-change:transform;
+}
+.coin.silver { background:linear-gradient(110deg,#fff,#a9b5b8 55%,#fff); box-shadow:0 0 8px rgba(255,255,255,.43); }
+.wish-card { position:relative; display:flex; flex-direction:column; justify-content:space-between; width:100%; height:100%; padding:6%; overflow:hidden; color:#f8edc8; text-align:center; background:radial-gradient(circle at 50% 0%,#127750,#064632 70%); border:8px solid #bf9d31; box-shadow:inset 0 0 0 3px #14563e,inset 0 0 0 5px rgba(247,207,82,.48); }
+.wish-card::before { content:""; position:absolute; inset:3%; border:1px solid rgba(238,199,83,.52); pointer-events:none; }
+.wish-card-top { position:relative; margin:0; padding:7% 5% 4%; border-radius:24px; background:#fffefa; color:#125c43; box-shadow:0 5px 14px rgba(0,0,0,.16); font-size:clamp(13px,2.2vw,25px); line-height:1.75; }
+.wish-card-top strong { display:block; margin-bottom:5px; font-size:1.23em; }
+.wish-card-top small { color:#7f9b8e; font-size:.57em; }
+.wish-avatar { position:relative; display:grid; place-items:center; width:19%; aspect-ratio:1; margin:2% auto 1%; border:3px solid #dab83f; border-radius:50%; background:#e8f0e9; }
+.wish-avatar::before { content:""; position:absolute; top:20%; width:32%; aspect-ratio:1; border-radius:50%; background:#b5c5bd; }
+.wish-avatar::after { content:""; position:absolute; bottom:14%; width:64%; height:33%; border-radius:55% 55% 10% 10%; background:#b5c5bd; }
+.wish-name { margin:2% 0 0; font-size:clamp(15px,2.1vw,24px); font-weight:600; }
+.wish-role { margin:0; color:#e4c34d; font-size:clamp(10px,1.3vw,15px); }
+.wish-footer { margin:2% 0 0; color:rgba(255,255,255,.5); font-size:clamp(7px,.9vw,11px); }
+.wish-confetti { position:absolute; top:2%; color:#e8c248; letter-spacing:.3em; font-size:14px; }
+.wish-confetti.left { left:4%; }.wish-confetti.right { right:4%; }
+.card-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; }
+.action-button { min-width:105px; min-height:56px; padding:8px 18px; display:flex; flex-direction:column; justify-content:center; align-items:center; border-radius:999px; border:1px solid rgba(255,229,157,.75); cursor:pointer; color:#fff9e7; box-shadow:0 7px 16px rgba(0,0,0,.3); transition:transform .18s, filter .18s; }
+.action-button:hover { transform:translateY(-2px); filter:brightness(1.09); }
+.action-button span { font-size:16px; line-height:1.15; font-weight:600; white-space:nowrap; }
+.action-button small { font:600 10px/1.15 Arial,sans-serif; letter-spacing:.1em; opacity:.8; }
+.save-button { color:#34220a; background:linear-gradient(#fff0ad,#efb92f); }.next-button { background:linear-gradient(#ed3352,#ae0927); }.back-button { background:rgba(35,39,35,.84); }
+.toast { position:fixed; z-index:14; bottom:max(22px,env(safe-area-inset-bottom)); left:50%; transform:translate(-50%,18px); padding:11px 20px; border-radius:30px; color:#fff; background:rgba(6,104,64,.94); border:1px solid rgba(246,219,113,.75); opacity:0; transition:opacity .25s,transform .25s; pointer-events:none; white-space:nowrap; }
+.toast.visible { opacity:1; transform:translate(-50%,0); }
+
+.scene-four { background:transparent; --train-card-size: max(200px, min(48vw,55vh,480px,calc(102vh - 334px))); }
+.scene-four .train-track { position:absolute; z-index:4; left:0; right:0; bottom:4.7%; height:5.5%; border-top:1px solid rgba(255,255,255,.46); background:linear-gradient(180deg,rgba(63,53,35,.8),rgba(92,62,31,.85) 38%,rgba(196,216,218,.35) 41%,rgba(230,243,243,.85) 47%,rgba(68,51,32,.8) 52%,rgba(174,209,213,.55) 58%,transparent 100%); }
+.rail { position:absolute; left:0; right:0; height:4px; background:linear-gradient(#f8f6dd,#858b7c,#fff); box-shadow:0 1px 5px rgba(0,0,0,.5); }
+.rail-top { top:22%; }.rail-bottom { top:56%; }
+.sleepers { position:absolute; inset:0; background:repeating-linear-gradient(90deg,rgba(75,51,31,.85) 0 11px,transparent 11px 46px); opacity:.76; }
+/* Train scaled to 800px (was 1110px, ~28% smaller; the whole consist incl.
+   the 2027 sign scales with the SVG). The top rail's upper edge sits at
+   4.7% + 5.5% * (1 - .22) = 8.99% of the scene height from its bottom;
+   subtracting the lowest wheels' inset above the container's bottom edge
+   (~13px at this scale, incl. wheel stroke) puts those wheels exactly on
+   the rail at any viewport height — never floating or sunk. */
+/* The consist runs continuously right-to-left on screen (off-screen right
+   -> across -> off-screen left, then loops). It is only centered in the
+   exported capture, never parked on the live page. */
+.train { position:absolute; z-index:5; left:0; bottom:calc(8.99% - 13px); width:800px; height:auto; animation:train-pass 26s linear infinite; }
+.train-svg { display:block; width:100%; height:auto; overflow:visible; }
+.wheel { fill:#343c40; stroke:#9ca8a7; stroke-width:6; transform-box:fill-box; transform-origin:center; animation:wheel-spin .8s linear infinite; }
+.wheel::after { content:""; }
+.year-sign { transform-box:fill-box; transform-origin:0 52%; animation:sign-sway 5s ease-in-out infinite; }
+.lit-window { filter:drop-shadow(0 0 8px #ffd861); }
+/* The executive card the user opened, held large in Scene 4 (55vh / up to
+   480px, ~30% bigger than before). Centered at 40% of the height and capped
+   so its bottom edge stays above the train lane; its top edge stays below
+   the pinned banner and the RSP mark. */
+.train-card { position:absolute; z-index:6; left:50%; top:40%; transform:translate(-50%,-50%); width:var(--train-card-size); aspect-ratio:1; overflow:hidden; border:1px solid rgba(245,197,66,.8); background:#075238; box-shadow:0 15px 48px rgba(0,0,0,.4),0 0 24px rgba(255,209,94,.12); }
+.train-card-empty { position:absolute; z-index:6; left:50%; top:40%; transform:translate(-50%,-50%); width:min(78vw,340px); padding:20px 24px; text-align:center; border:1px solid rgba(245,197,66,.8); border-radius:16px; background:rgba(15,18,22,.8); box-shadow:0 15px 48px rgba(0,0,0,.4); }
+.train-card-empty p { margin:0 0 14px; font-size:16px; line-height:1.55; }
+.train-card-empty .action-button { margin:0 auto; }
+/* The sample-card markup sizes its text against the viewport for the large
+   Scene 3 card; scale it down inside the smaller held card so the whole
+   card (avatar, name, role, footer) stays inside the frame. */
+.train-card .wish-card { padding:5%; }
+.train-card .wish-card-top { padding:6% 4% 3%; font-size:clamp(10px,1.35vw,16px); line-height:1.6; }
+.train-card .wish-avatar { width:16%; }
+.train-card .wish-name { font-size:clamp(11px,1.5vw,17px); }
+.train-card .wish-role { font-size:clamp(8px,.95vw,11px); }
+.train-card .wish-footer { margin-top:1%; font-size:clamp(6px,.7vw,9px); }
+/* SAVE / BACK pair tucked in the top-right corner, directly under the
+   audio toggle (which ends ~62px from the top), kept clear of the card. */
+.train-card-actions { position:absolute; z-index:8; top:76px; right:20px; display:flex; gap:8px; }
+.train-card-actions .action-button { min-width:92px; min-height:44px; padding:6px 12px; }
+.train-card-actions .action-button span { font-size:14px; }
+/* While the full-scene capture is rendered, the UI buttons are hidden so
+   the saved souvenir image stays clean (see saveScene4Capture). */
+.app-ui.scene-capturing .audio-controls,
+.app-ui.scene-capturing .train-card-actions,
+.app-ui.scene-capturing .train-card-empty { visibility:hidden !important; }
+
+@keyframes gift-drop { 0% { opacity:0; translate:0 -80vh; } 72% { opacity:1; translate:0 8px; } 86% { translate:0 -5px; } 100% { opacity:1; translate:0 0; } }
+/* Gentle staggered float: rises 6px while tilting +2deg from the gift's
+   own --tilt, sinks 4px at -2deg. Centering (-50%,-50%) is baked in since
+   the animation's transform replaces the base transform. */
+@keyframes giftFloatBounce {
+  0%, 100% { transform: translate3d(-50%, calc(-50% - 4px), 0) rotate(calc(var(--tilt, 0deg) - 2deg)); }
+  50% { transform: translate3d(-50%, calc(-50% + 6px), 0) rotate(calc(var(--tilt, 0deg) + 2deg)); }
+}
+/* Inverse of the rotations above, pivot at the rope's bottom end (the bow
+   knot): keeps the cord vertical while the gift tilts/bounces beneath it. */
+@keyframes giftRopeBounce {
+  0%, 100% { transform: translateX(-50%) rotate(calc(var(--tilt, 0deg) * -1 + 2deg)); }
+  50% { transform: translateX(-50%) rotate(calc(var(--tilt, 0deg) * -1 - 2deg)); }
+}
+@keyframes tap-open-pulse { 0%,100% { opacity:1; } 50% { opacity:.55; } }
+@keyframes shine-sweep { 0%,45% { left:-45%; } 75%,100% { left:125%; } }
+/* Continuous loop: enters from off-screen right, crosses the whole screen
+   (84.6% = 22s, matching the train-sound cycle), pauses off-screen left,
+   then repeats. */
+@keyframes train-pass {
+  0% { transform:translateX(100vw); }
+  84.6% { transform:translateX(calc(-100vw - 800px)); }
+  100% { transform:translateX(calc(-100vw - 800px)); }
+}
+@keyframes wheel-spin { to { rotate:360deg; } }
+@keyframes sign-sway { 0%,100% { rotate:-2deg; } 50% { rotate:2deg; } }
+@keyframes coin-fall { 0% { transform:translateY(-8vh) rotateY(0deg) rotateZ(var(--coin-wobble)); } 100% { transform:translateY(112vh) rotateY(1080deg) rotateZ(calc(var(--coin-wobble) + 360deg)); } }
+
+/* Short screens: shrink the whole gift group and push the open stage
+   down so the sticker's head stays at least 24px below the screen top
+   at full rise (desktop widths only; phones keep their own rules). */
+@media (min-width: 701px) and (max-height: 850px) {
+  .open-gift { width: min(45vw, 340px); --card-rise: calc(min(45vw, 340px) * .56); }
+  .open-stage { padding-top: 150px; }
+}
+@media (min-width: 701px) and (max-height: 650px) {
+  .open-gift { width: min(45vw, 300px); --card-rise: calc(min(45vw, 300px) * .56); }
+  .open-stage { padding-top: 170px; }
+}
+@media (min-width: 701px) and (max-height: 500px) {
+  .open-gift { width: 220px; --card-rise: calc(220px * .56); }
+  .open-stage { padding-top: 150px; }
+}
+
+@media (max-width: 700px) {
+  .lobby-tree { width:68vw; top:15%; height:57%; }
+  .lobby-tree i:nth-of-type(1) { border-left-width:42px; border-right-width:42px; }
+  .lobby-tree i:nth-of-type(2) { border-left-width:74px; border-right-width:74px; }
+  .lobby-tree i:nth-of-type(3) { border-left-width:108px; border-right-width:108px; }
+  .santa-art { right:5%; bottom:8%; font-size:88px; }
+  .snowy-window { left:4%; right:4%; height:54%; }
+  .title-banner .banner-english { white-space:normal; }
+  .audio-controls { right:10px; gap:5px; }
+  .audio-controls input { width:55px; }
+  .banner-flake.f4, .banner-flake.f5, .banner-flake.f6 { display: none; }
+  .banner-snow { top: -7px; height: 14px; }
+  .gift { width:clamp(39px,9vw,63px); }
+  .gift.balcony { width:clamp(37px,7.5vw,54px); }
+  .gift.shelf { width:clamp(43px,8.5vw,60px); }
+  .gift.ground { width:clamp(49px,10vw,72px); }
+  .open-gift { --card-rise: calc(min(78vw, 360px) * .56); width:min(78vw,360px); margin-top:6vh; }
+  .scene-three { gap:12px; padding-top:82px; }
+  .card-display { width:min(58vh,82vw); max-height:67vh; }
+  .card-actions { gap:7px; }
+  .action-button { min-width:92px; min-height:50px; padding:7px 11px; }
+  .action-button span { font-size:14px; }
+  .train { width:720px; bottom:calc(8.99% - 11.7px); }
+  .scene-four { --train-card-size: max(200px, min(86vw,55vh,480px,calc(102vh - 334px))); }
+  .scene-hint { max-width:90vw; }
+}
+
+@media (max-width: 420px) {
+  .splash-title { font-size:clamp(34px,9vw,48px); }
+  .splash-eyebrow { letter-spacing:.2em; }
+  .flash-note { font-size:11px; }
+  .gift { width:42px; }
+  .gift.ground { width:51px; }
+  .scene-three { padding-left:8px; padding-right:8px; }
+  .card-display { width:min(58vh,82vw); }
+  .action-button { min-width:84px; }
+}
+
+@media (max-width: 768px) {
+  html, body {
+    width: 100%;
+    height: 100dvh;
+    overflow-x: hidden;
+  }
+  .app-ui, .scene, .scene-backdrop {
+    height: 100dvh;
+    min-height: 100dvh;
+  }
+
+  :root {
+    --banner-english-size: clamp(13px, 3.8vw, 17px);
+    --banner-thai-size: clamp(10.5px, 2.9vw, 13px);
+    --hold-card-height: min(60dvh, 88vw, 350px);
+  }
+  .title-banner {
+    left: 12px;
+    top: 14px;
+    width: calc(100vw - 76px);
+    max-width: 300px;
+    padding: 8px 14px;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  .title-banner .banner-english { white-space: normal; }
+  .title-banner .banner-thai { line-height: 1.5; }
+  .audio-controls { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); gap: 0; }
+  .audio-toggle { width: 40px; height: 40px; min-width: 40px; }
+  .audio-toggle svg { width: 21px; height: 21px; }
+  .audio-controls input { display: none; }
+
+  .gift { width: clamp(30px, 8vw, 46px); }
+  .gift.balcony, .gift.shelf, .gift.ground { width: clamp(30px, 8vw, 46px); }
+  .gift-bow-small { width: 46%; }
+
+  .open-stage { padding: max(64px, calc(env(safe-area-inset-top) + 54px)) 12px max(12px, env(safe-area-inset-bottom)); }
+  .open-gift { width: min(78vw, 350px); margin-top: 0; --card-rise: calc(min(78vw, 350px) * .56); }
+  .helper-sticker {
+    width: clamp(90px, 28vw, 125px);
+    margin-bottom: calc(-12px / var(--card-hold-scale, 1));
+    scale: calc(1 / var(--wrap-scale, 1) * var(--sticker-keep, 1));
+  }
+  .continue-button { top: calc(100% + 16px); min-height: 48px; padding: 9px 16px; }
+
+  .scene-three { gap: 12px; padding: max(70px, calc(env(safe-area-inset-top) + 58px)) 8px max(12px, env(safe-area-inset-bottom)); }
+  .card-display { width: min(88vw, 350px, 60dvh); max-height: 60dvh; }
+  .card-actions { gap: 7px; }
+  .action-button { min-height: 48px; }
+
+  .scene-four {
+    --train-card-size: max(160px, min(88vw, 350px, 55dvh, calc(102dvh - 300px)));
+  }
+  .train { width: min(100vw, 540px); max-width: none; bottom: calc(8.99% - 8px); }
+  .scene-four .train-track { height: 5.5%; }
+  .train-card-actions {
+    top: auto;
+    right: auto;
+    bottom: calc(11% + env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
+    flex-direction: column;
+    gap: 7px;
+  }
+  .train-card-actions .action-button { min-width: 86px; min-height: 44px; padding: 6px 10px; }
+  .app-ui.scene-is-green .title-banner.pinned {
+    left: 50%;
+    top: 76px;
+    width: 68vw;
+    max-width: 245px;
+    padding: 6px 10px;
+    transform: translate3d(-50%, 0, 0) scale(1);
+    transform-origin: top center;
+  }
+  .app-ui.scene-is-green .title-banner .banner-english { font-size: clamp(12px, 3.4vw, 15px); }
+  .app-ui.scene-is-green .title-banner .banner-thai { font-size: clamp(9.5px, 2.5vw, 11px); line-height: 1.4; }
+  #fireworks-canvas { z-index: 2; }
+}
+
+@media (max-width: 768px) and (max-height: 500px) {
+  :root {
+    --banner-english-size: clamp(13px, 3.8vw, 15px);
+    --banner-thai-size: clamp(10px, 2.9vw, 11.5px);
+  }
+  .app-ui.scene-is-green .title-banner.pinned { top: 76px; }
+  .scene-four { --train-card-size: max(96px, min(78vw, 180px, 40dvh, calc(102dvh - 310px))); }
+  .scene-four .train-card { top: 51.5%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gift { animation-duration:.01ms !important; animation-iteration-count:1 !important; }
+  .gift.is-hanging { animation-duration:.01ms !important; animation-iteration-count:1 !important; }
+  .gift-hanger { animation-duration:.01ms !important; animation-iteration-count:1 !important; }
+  .coin, .open-instruction, .title-banner::after, .banner-flake, .banner-snow .snow-spark { animation:none !important; }
+  .title-banner { transition-duration:.01ms !important; }
+  .continue-button { animation:none !important; transition-duration:.01ms !important; transition-delay:0s !important; }
+  .open-gift { animation:none !important; }
+  .open-gift.opened .gift-beam, .open-gift.opened .gift-beam::after { animation:none !important; }
+  .helper-sticker.helper-fading, .open-gift.expanding .gift-box-body, .open-gift.expanding .gift-shadow, .open-gift.expanding .gift-beam, .open-gift.opened .gift-box-body, .open-gift.opened .gift-shadow { transition-duration:.01ms !important; transition-delay:0s !important; }
+  .hold-bg, .scene-two::before { transition-duration:.01ms !important; transition-delay:0s !important; }
+  .open-gift.opened .gift-lid, .open-gift.opened .gift-bow, .open-gift.opened .card-wrapper, .open-gift.opened .helper-sticker, .open-gift.opened .helper-half, .open-gift.opened .revealed-card-window, .open-gift.opened .gift-beam, .card-wrapper.is-expanding, .scene-four.entering .train-track, .scene-four.entering .train, .scene-four.entering .train-card-actions, .scene-four.entering .train-card-empty { animation-duration:.01ms !important; animation-delay:0s !important; }
+}
