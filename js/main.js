@@ -33,8 +33,15 @@
     trainCardEmpty: byId("train-card-empty"),
     trainCardChoose: byId("train-card-choose"),
     audioToggle: byId("audio-toggle"),
+    audioControls: byId("audio-controls"),
     volume: byId("volume-control"),
     toast: byId("toast"),
+    saveModal: byId("save-modal"),
+    saveModalPreview: byId("save-modal-preview"),
+    saveModalClose: byId("save-modal-close"),
+    saveModalScrim: byId("save-modal-scrim"),
+    saveModalInApp: byId("save-modal-inapp"),
+    saveModalCopy: byId("save-modal-copy"),
     snowCanvas: byId("snow-canvas"),
     fireworksCanvas: byId("fireworks-canvas"),
     train: byId("train")
@@ -53,7 +60,10 @@
     toastTimer: 0,
     musicStarted: false,
     userMuted: false,
-    musicBaseVolume: Number(elements.volume.value),
+    musicBaseVolume: Number(elements.volume.value) || 0.7,
+    musicVolumeSupported: null,
+    systemPaused: false,
+    scene4Capture: null,
     fireworksRunning: false,
     fireworksFrame: 0,
     snowFrame: 0,
@@ -1186,6 +1196,7 @@
       state.bannerPlaced = true;
       elements.banner.classList.add("pinned");
       renderTrainCard();
+      if (window.matchMedia("(max-width: 768px)").matches) prepareMobileSceneCapture();
     }
   }
 
@@ -1702,6 +1713,112 @@
     } finally {
       elements.app.classList.remove("scene-capturing");
     }
+  }
+
+  let mobileCaptureJob = 0;
+  let mobileCaptureModalUrl = "";
+  function prepareMobileSceneCapture() {
+    if (state.scene !== "four" || !window.matchMedia("(max-width: 768px)").matches) return;
+    const job = ++mobileCaptureJob;
+    state.scene4Capture = null;
+    const label = elements.save.querySelector("span");
+    if (label) label.textContent = "กำลังเตรียมภาพ...";
+    elements.save.disabled = true;
+    elements.save.setAttribute("aria-busy", "true");
+    requestAnimationFrame(() => {
+      createMobileSceneCapture().then((file) => {
+        if (job !== mobileCaptureJob || state.scene !== "four") return;
+        state.scene4Capture = file;
+      }).catch((error) => {
+        console.error("Could not prepare the mobile scene image.", error);
+      }).finally(() => {
+        if (job !== mobileCaptureJob) return;
+        if (label) label.textContent = "บันทึกภาพ";
+        elements.save.disabled = false;
+        elements.save.removeAttribute("aria-busy");
+      });
+    });
+  }
+
+  async function createMobileSceneCapture() {
+    await document.fonts.ready;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080;
+    canvas.height = 1920;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) throw new Error("Canvas is unavailable for capturing Scene 4.");
+    const background = loadedImages.get(CONFIG.GREEN_BACKGROUND);
+    if (background) drawImageCover(ctx, background, 0, 0, canvas.width, canvas.height);
+    else { ctx.fillStyle = "#06472f"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+
+    const card = state.selectedCard || readPersistedCard() || state.currentCard;
+    const cardImage = card?.url ? loadedImages.get(card.url) : null;
+    const source = cardImage || drawFallbackCard();
+    const size = 700;
+    const cardX = (canvas.width - size) / 2;
+    const cardY = 650;
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.42)"; ctx.shadowBlur = 35; ctx.shadowOffsetY = 12;
+    ctx.fillStyle = "#dfb84e"; ctx.fillRect(cardX - 4, cardY - 4, size + 8, size + 8); ctx.restore();
+    const scale = Math.min(size / source.width, size / source.height);
+    const dw = source.width * scale, dh = source.height * scale;
+    ctx.drawImage(source, cardX + (size - dw) / 2, cardY + (size - dh) / 2, dw, dh);
+
+    const banner = elements.banner;
+    const english = banner.querySelector(".banner-english")?.textContent.trim() || "Merry Christmas & Happy New Year";
+    const thai = banner.querySelector(".banner-thai")?.textContent.trim() || "อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้";
+    const bannerW = 780, bannerH = 144, bx = (canvas.width - bannerW) / 2, by = 250;
+    const gold = ctx.createLinearGradient(bx, by, bx + bannerW, by + bannerH);
+    gold.addColorStop(0, "#f3cf63"); gold.addColorStop(.5, "#e2a933"); gold.addColorStop(1, "#d99a22");
+    roundedRect(ctx, bx, by, bannerW, bannerH, 18, gold);
+    ctx.strokeStyle = "#fff1c1"; ctx.lineWidth = 3; ctx.strokeRect(bx + 12, by + 12, bannerW - 24, bannerH - 24);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#7a0f1c"; ctx.font = '900 38px "Playfair Display", Georgia, serif'; ctx.fillText(english, canvas.width / 2, by + 52, bannerW - 36);
+    ctx.fillStyle = "#3a2204"; ctx.font = '800 30px "LINE Seed Sans TH", sans-serif'; ctx.fillText(thai, canvas.width / 2, by + 101, bannerW - 36);
+
+    // Use the live SVG artwork, scaled to sit below the card with its wheels on the rail.
+    drawCaptureTrackMobile(ctx, 1920);
+    await drawTrainMobile(ctx, 1920);
+    const blob = await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("PNG encoding failed.")), "image/png"));
+    return new File([blob], "christmas-scene-2027.png", { type: "image/png" });
+  }
+
+  function drawCaptureTrackMobile(ctx, y) {
+    const h = 96, top = y - h;
+    ctx.fillStyle = "rgba(92,62,31,.85)"; ctx.fillRect(0, top, 1080, h);
+    ctx.fillStyle = "rgba(75,51,31,.85)";
+    for (let x = 0; x < 1080; x += 46) ctx.fillRect(x, top, 11, h);
+    ctx.fillStyle = "#d8ddd0"; ctx.fillRect(0, top + 22, 1080, 4); ctx.fillRect(0, top + 54, 1080, 4);
+  }
+
+  async function drawTrainMobile(ctx, railY) {
+    const svg = document.querySelector(".train-svg"); if (!svg) return;
+    const clone = svg.cloneNode(true); clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("width", "1110"); clone.setAttribute("height", "250");
+    clone.querySelectorAll(".wheel").forEach((wheel) => { wheel.setAttribute("fill", "#343c40"); wheel.setAttribute("stroke", "#9ca8a7"); wheel.setAttribute("stroke-width", "6"); });
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" }));
+    try {
+      const image = new Image(); await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = url; });
+      const w = 900, h = w * 250 / 1110; ctx.drawImage(image, (1080 - w) / 2, railY - h + 30, w, h);
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  function showSaveModal() {
+    const file = state.scene4Capture;
+    if (!file) { showToast("กำลังเตรียมภาพ กรุณาลองอีกครั้ง"); prepareMobileSceneCapture(); return; }
+    if (mobileCaptureModalUrl) URL.revokeObjectURL(mobileCaptureModalUrl);
+    mobileCaptureModalUrl = URL.createObjectURL(file);
+    elements.saveModalPreview.src = mobileCaptureModalUrl;
+    const inApp = /FBAN|FBAV|Messenger|Line\/|Instagram/i.test(navigator.userAgent);
+    elements.saveModalInApp.hidden = !inApp;
+    elements.saveModalCopy.hidden = !inApp;
+    elements.saveModal.hidden = false;
+  }
+
+  function closeSaveModal() {
+    elements.saveModal.hidden = true;
+    elements.saveModalPreview.removeAttribute("src");
+    if (mobileCaptureModalUrl) URL.revokeObjectURL(mobileCaptureModalUrl);
+    mobileCaptureModalUrl = "";
   }
 
   function downloadUrl(dataUrl, filename) {
@@ -2322,6 +2439,8 @@
 
   function onVisibilityChange() {
     if (document.hidden) {
+      state.systemPaused = true;
+      if (bgmAudio && !bgmAudio.paused) bgmAudio.pause();
       cancelAnimationFrame(state.snowFrame);
       cancelAnimationFrame(state.fireworksFrame);
       state.snowFrame = 0;
@@ -2329,6 +2448,7 @@
       elements.coinLayer2.classList.add("is-paused");
       return;
     }
+    state.systemPaused = false;
     if (coinRaining) elements.coinLayer2.classList.remove("is-paused");
     if (!elements.splash.hidden) startSnow();
     if (state.musicStarted && !state.userMuted && bgmAudio && bgmAudio.paused) {
@@ -2337,6 +2457,19 @@
     if (state.fireworksRunning) {
       state.lastFrame = 0;
       state.fireworksFrame = requestAnimationFrame(drawFireworks);
+    }
+  }
+
+  function pauseMusicForPageHide() {
+    state.systemPaused = true;
+    if (bgmAudio && !bgmAudio.paused) bgmAudio.pause();
+  }
+
+  function resumeMusicAfterPageShow() {
+    if (document.hidden) return;
+    state.systemPaused = false;
+    if (state.musicStarted && !state.userMuted && bgmAudio && bgmAudio.paused) {
+      playBgm().catch(() => {});
     }
   }
 
@@ -2369,6 +2502,16 @@
       bgmAudio = new Audio();
       bgmAudio.loop = false;
       bgmAudio.preload = "auto";
+      const originalVolume = bgmAudio.volume;
+      try {
+        bgmAudio.volume = .5;
+        state.musicVolumeSupported = Math.abs(bgmAudio.volume - .5) < .01;
+        bgmAudio.volume = originalVolume;
+      } catch (error) {
+        state.musicVolumeSupported = false;
+        try { bgmAudio.volume = originalVolume; } catch (restoreError) {}
+      }
+      elements.audioControls.classList.toggle("volume-unsupported", !state.musicVolumeSupported);
       window.__bgmAudio = bgmAudio;
       bgmAudio.addEventListener("playing", () => {
         console.log("[BGM] playing:", bgmAudio.currentSrc, "volume=", bgmAudio.volume);
@@ -2383,7 +2526,7 @@
         // A pause the user did not ask for (system interruption): resume
         // right away. Pauses from a track switch/end are flagged, and the
         // user's own mute works through volume, never through pause().
-        if (bgmAudio.ended || state.bgmAdvancing || !state.musicStarted || state.userMuted) return;
+        if (document.hidden || state.systemPaused || bgmAudio.ended || state.bgmAdvancing || !state.musicStarted || state.userMuted) return;
         playBgm().catch(() => {});
       });
       bgmAudio.addEventListener("ended", () => {
@@ -2398,11 +2541,11 @@
       });
       bgmAudio.addEventListener("stalled", () => {
         console.warn("[BGM] stalled at", Math.round(bgmAudio.currentTime * 10) / 10, "s");
-        if (bgmAudio.paused && !state.userMuted) playBgm().catch(() => {});
+        if (bgmAudio.paused && !state.userMuted && !document.hidden && !state.systemPaused) playBgm().catch(() => {});
       });
       bgmAudio.addEventListener("canplay", () => {
         console.log("[BGM] canplay:", bgmAudio.currentSrc, "readyState=", bgmAudio.readyState);
-        if (state.musicStarted && !state.userMuted && bgmAudio.paused && !state.bgmAdvancing) {
+        if (state.musicStarted && !state.userMuted && bgmAudio.paused && !state.bgmAdvancing && !document.hidden && !state.systemPaused) {
           playBgm().catch(() => {});
         }
       });
@@ -2433,7 +2576,10 @@
 
   function syncBgmVolume() {
     if (!bgmAudio) return;
-    bgmAudio.volume = state.userMuted ? 0 : Math.max(0, Math.min(1, state.musicBaseVolume));
+    bgmAudio.muted = state.userMuted;
+    if (state.musicVolumeSupported) {
+      bgmAudio.volume = Math.max(0, Math.min(1, state.musicBaseVolume));
+    }
   }
 
   const AUDIO_ICON_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M15.5 8.5c1.6 1.6 1.6 5.4 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M18.2 6c2.6 2.6 2.6 9.4 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -2452,6 +2598,7 @@
      playing or while a previous play() request is still pending, so
      repeated clicks/scene changes cannot interrupt or restart the song. */
   function playBgm() {
+    if (document.hidden || state.systemPaused) return Promise.resolve();
     const audio = ensureBgmAudio();
     if (!audio.paused) {
       state.bgmPlaying = true;
@@ -2543,6 +2690,7 @@
   }
 
   function unlockAndStartAudio() {
+    if (document.hidden || state.systemPaused) return;
     const audio = ensureBgmAudio();
     if (!state.musicStarted) {
       startMusic();
@@ -2620,19 +2768,46 @@
   elements.continueButton.addEventListener("click", continueFromShow);
   elements.openGift.addEventListener("click", continueFromShow);
   elements.save.addEventListener("click", () => {
-    // SAVE lives in Scene 4 now: capture the whole scene there, and keep
-    // the plain card export for any other context that wires this button.
+    if (state.scene === "four" && window.matchMedia("(max-width: 768px)").matches) {
+      const file = state.scene4Capture;
+      if (!file) { showToast("กำลังเตรียมภาพ กรุณาลองอีกครั้ง"); return; }
+      if (navigator.share && navigator.canShare) {
+        try {
+          if (navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: "Merry Christmas & Happy New Year" }).catch((error) => {
+              if (error?.name !== "AbortError") showSaveModal();
+            });
+            return;
+          }
+        } catch (error) { /* unsupported share, use the in-page save modal */ }
+      }
+      showSaveModal();
+      return;
+    }
     const task = state.scene === "four" ? saveScene4Capture() : saveCard();
     task.catch((error) => {
       console.error("Could not save the selected greeting card.", error);
       showToast("บันทึกไม่สำเร็จ โปรดลองอีกครั้ง / Save failed");
     });
   });
+  elements.saveModalClose.addEventListener("click", closeSaveModal);
+  elements.saveModalScrim.addEventListener("click", closeSaveModal);
+  elements.saveModalCopy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      elements.saveModalCopy.textContent = "คัดลอกแล้ว";
+    } catch (error) { elements.saveModalCopy.textContent = "คัดลอกไม่ได้"; }
+  });
   elements.next.addEventListener("click", () => showScene("four"));
   elements.chooseAgain.addEventListener("click", beginSceneOne);
   elements.trainCardChoose.addEventListener("click", beginSceneOne);
   document.addEventListener("visibilitychange", onVisibilityChange);
+  window.addEventListener("pagehide", pauseMusicForPageHide);
+  window.addEventListener("pageshow", resumeMusicAfterPageShow);
   window.addEventListener("resize", updateCanvasSize, { passive: true });
+  window.addEventListener("resize", () => {
+    if (state.scene === "four" && window.matchMedia("(max-width: 768px)").matches) prepareMobileSceneCapture();
+  }, { passive: true });
   reducedMotion.addEventListener?.("change", () => {
     if (reducedMotion.matches) stopFireworks();
     else startFireworks();

@@ -545,6 +545,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
 .volume-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
 .audio-controls input { width: 84px; height: 44px; margin: 0; accent-color: #f5c542; cursor: pointer; transition: opacity .2s ease; }
 .audio-controls.is-muted input { opacity: .45; accent-color: #9ca3af; }
+.audio-controls.volume-unsupported input { display: none; }
+.audio-controls.volume-unsupported .audio-toggle { width: 44px; height: 44px; min-width: 44px; }
 
 .gift-layer { position: absolute; inset: 0; }
 .gift {
@@ -941,6 +943,15 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
 .save-button { color:#34220a; background:linear-gradient(#fff0ad,#efb92f); }.next-button { background:linear-gradient(#ed3352,#ae0927); }.back-button { background:rgba(35,39,35,.84); }
 .toast { position:fixed; z-index:14; bottom:max(22px,env(safe-area-inset-bottom)); left:50%; transform:translate(-50%,18px); padding:11px 20px; border-radius:30px; color:#fff; background:rgba(6,104,64,.94); border:1px solid rgba(246,219,113,.75); opacity:0; transition:opacity .25s,transform .25s; pointer-events:none; white-space:nowrap; }
 .toast.visible { opacity:1; transform:translate(-50%,0); }
+.save-modal { position:fixed; z-index:50; inset:0; display:grid; place-items:center; padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); }
+.save-modal[hidden] { display:none; }
+.save-modal-scrim { position:absolute; inset:0; width:100%; height:100%; border:0; background:rgba(0,0,0,.78); }
+.save-modal-panel { position:relative; z-index:1; width:min(100%,560px); max-height:100%; overflow:auto; padding:20px 14px 16px; border:1px solid rgba(245,197,66,.8); border-radius:16px; color:#fff8e7; background:#073c2b; box-shadow:0 18px 60px rgba(0,0,0,.55); text-align:center; }
+.save-modal-panel h2 { margin:0 34px 8px; color:#f5c542; font-size:20px; }
+.save-modal-instruction, .save-modal-inapp { margin:6px 0 12px; font-size:15px; line-height:1.5; }
+.save-modal-panel img { display:block; width:100%; max-height:68dvh; margin:0 auto; object-fit:contain; background:#06472f; border:1px solid rgba(245,197,66,.6); }
+.save-modal-close { position:absolute; top:8px; right:8px; z-index:2; width:40px; height:40px; border:1px solid rgba(245,197,66,.7); border-radius:50%; color:#fff8e7; background:#10251e; font-size:25px; }
+.save-modal-copy { min-height:44px; margin-top:4px; padding:8px 16px; border:1px solid rgba(255,229,157,.75); border-radius:999px; color:#34220a; background:linear-gradient(#fff0ad,#efb92f); font:inherit; font-size:15px; font-weight:600; line-height:1.2; }
 
 .scene-four { background:transparent; --train-card-size: max(200px, min(48vw,55vh,480px,calc(102vh - 334px))); }
 .scene-four .train-track { position:absolute; z-index:4; left:0; right:0; bottom:4.7%; height:5.5%; border-top:1px solid rgba(255,255,255,.46); background:linear-gradient(180deg,rgba(63,53,35,.8),rgba(92,62,31,.85) 38%,rgba(196,216,218,.35) 41%,rgba(230,243,243,.85) 47%,rgba(68,51,32,.8) 52%,rgba(174,209,213,.55) 58%,transparent 100%); }
@@ -1121,29 +1132,28 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
   .card-actions { gap: 7px; }
   .action-button { min-height: 48px; }
 
-  .scene-four {
-    --train-card-size: max(160px, min(88vw, 350px, 55dvh, calc(102dvh - 300px)));
-  }
-  .train { width: min(100vw, 540px); max-width: none; bottom: calc(8.99% - 8px); }
-  .scene-four .train-track { height: 5.5%; }
-  .train-card-actions {
+  .app-ui.scene-is-green { display: flex; flex-direction: column; }
+  .app-ui.scene-is-green > .title-banner.pinned {
+    position: relative;
     top: auto;
-    right: auto;
-    bottom: calc(11% + env(safe-area-inset-bottom));
-    left: max(12px, env(safe-area-inset-left));
-    flex-direction: column;
-    gap: 7px;
-  }
-  .train-card-actions .action-button { min-width: 86px; min-height: 44px; padding: 6px 10px; }
-  .app-ui.scene-is-green .title-banner.pinned {
-    left: 50%;
-    top: 76px;
-    width: 68vw;
-    max-width: 245px;
-    padding: 6px 10px;
-    transform: translate3d(-50%, 0, 0) scale(1);
+    left: auto;
+    width: min(calc(100vw - 32px), 310px);
+    max-width: 310px;
+    margin: max(64px, calc(env(safe-area-inset-top) + 12px)) auto 0;
+    transform: none;
     transform-origin: top center;
+    flex: 0 0 auto;
   }
+  .app-ui.scene-is-green > main { position: relative; inset: auto; display: flex; flex: 1 1 auto; width: 100%; min-height: 0; }
+  .app-ui.scene-is-green .scene-four { position: relative; inset: auto; display: none; flex: 1 1 auto; width: 100%; height: auto; min-height: 0; overflow: hidden; flex-direction: column; align-items: center; padding: 0 0 max(8px, env(safe-area-inset-bottom)); }
+  .app-ui.scene-is-green .scene-four.active { display: flex; }
+  .scene-four { --train-card-size: min(88vw, 350px, 60dvh, calc(100dvh - 280px)); }
+  .scene-four .train-card { position: relative; z-index: 6; top: auto; left: auto; flex: 0 0 auto; width: var(--train-card-size); height: auto; margin: 12px 0 0; transform: none; }
+  .scene-four .train-card-empty { position: relative; top: auto; left: auto; flex: 0 0 auto; margin-top: 12px; transform: none; }
+  .train { width: min(66vw, 260px); max-width: none; bottom: calc(8.99% - 8px + env(safe-area-inset-bottom)); }
+  .scene-four .train-track { height: 5.5%; bottom: max(4.7%, env(safe-area-inset-bottom)); }
+  .train-card-actions { position: relative; z-index: 8; top: auto; right: auto; bottom: auto; left: auto; display: flex; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
+  .train-card-actions .action-button { min-width: 86px; min-height: 44px; padding: 6px 10px; }
   .app-ui.scene-is-green .title-banner .banner-english { font-size: clamp(12px, 3.4vw, 15px); }
   .app-ui.scene-is-green .title-banner .banner-thai { font-size: clamp(9.5px, 2.5vw, 11px); line-height: 1.4; }
   #fireworks-canvas { z-index: 2; }
@@ -1154,9 +1164,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
     --banner-english-size: clamp(13px, 3.8vw, 15px);
     --banner-thai-size: clamp(10px, 2.9vw, 11.5px);
   }
-  .app-ui.scene-is-green .title-banner.pinned { top: 76px; }
-  .scene-four { --train-card-size: max(96px, min(78vw, 180px, 40dvh, calc(102dvh - 310px))); }
-  .scene-four .train-card { top: 51.5%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
