@@ -19,20 +19,8 @@
 </head>
 <body>
   <div class="scene-backdrop" id="scene-backdrop" aria-hidden="true">
-    <div class="lobby-art" id="lobby-art">
-      <div class="lobby-lights"></div>
-      <div class="snowy-window"></div>
-      <div class="lobby-tree"><span class="tree-star">✦</span><i></i><i></i><i></i><b></b></div>
-      <div class="santa-art">🎅</div>
-      <div class="lobby-snow"></div>
-    </div>
-    <div class="green-art" id="green-art">
-      <div class="green-moon"></div>
-      <div class="rsp-mark"><strong>RSP</strong><small>REGIONAL SCIENCE PARK<br>SOUTH</small></div>
-      <div class="sky-star star-a">✦</div><div class="sky-star star-b">✧</div>
-      <div class="forest-line" aria-hidden="true"></div>
-      <div class="ground-snow"></div>
-    </div>
+    <div class="lobby-art" id="lobby-art"></div>
+    <div class="green-art" id="green-art"></div>
   </div>
 
   <canvas id="fireworks-canvas" aria-hidden="true"></canvas>
@@ -90,7 +78,7 @@
             <div class="gift-beam"></div>
             <div class="revealed-card-window" id="revealed-card-window">
               <div class="card-wrapper" id="card-wrapper">
-                <div class="helper-sticker" id="helper-sticker" aria-hidden="true"><img id="helper-image" alt=""><span id="helper-fallback">🐶🎅</span></div>
+                <div class="helper-sticker" id="helper-sticker" aria-hidden="true"><img id="helper-image" alt=""></div>
                 <!-- The single held card (#train-card) is moved into this wrapper by JS while the gift opens, at its true final size scaled down by the wrapper transform. -->
               </div>
             </div>

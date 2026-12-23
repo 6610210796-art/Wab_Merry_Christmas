@@ -138,66 +138,45 @@
         if (completed === uniquePaths.length) resolve();
       };
 
-      const requestImage = (path) => {
+      const requestImage = (path, attempt = 0) => {
         const image = new Image();
-        const timeout = window.setTimeout(() => finish(path, null), 5000);
+        let attemptSettled = false;
+        const retryOrFinish = (reason) => {
+          if (attemptSettled) return;
+          attemptSettled = true;
+          window.clearTimeout(timeout);
+          if (attempt === 0) {
+            console.warn(`[Images] ${reason}; retrying in 2 seconds:`, path);
+            window.setTimeout(() => requestImage(path, 1), 2000);
+            return;
+          }
+          console.warn("[Images] Could not load after retry; using plain background fallback when applicable:", path);
+          finish(path, null);
+        };
+        const timeout = window.setTimeout(() => retryOrFinish("Timed out loading image"), 5000);
         image.onload = () => {
+          if (attemptSettled) return;
+          if (!(image.naturalWidth > 0 && image.naturalHeight > 0)) {
+            retryOrFinish("Image decoded with invalid dimensions");
+            return;
+          }
+          attemptSettled = true;
           window.clearTimeout(timeout);
           finish(path, image);
         };
-        image.onerror = () => {
-          window.clearTimeout(timeout);
-          finish(path, null);
-        };
+        image.onerror = () => retryOrFinish("Failed to load image");
         image.src = path;
       };
 
-      uniquePaths.forEach((path) => {
-        if (window.location.protocol === "file:") {
-          requestImage(path);
-          return;
-        }
-        fetch(path, { method: "HEAD" })
-          .then((response) => {
-            if (response.ok) requestImage(path);
-            else finish(path, null);
-          })
-          .catch(() => finish(path, null));
-      });
+      // Let the image loader use the same GET request as the CSS image
+      // background; a HEAD preflight can fail independently in in-app browsers.
+      uniquePaths.forEach((path) => requestImage(path));
     });
   }
 
   function updateLoading(percent) {
     elements.loadingProgress.style.width = `${percent}%`;
     elements.loadingPercent.textContent = `${percent}%`;
-  }
-
-  function applyBackgroundImages() {
-    const lobby = loadedImages.has(CONFIG.LOBBY_BACKGROUND);
-    const green = loadedImages.has(CONFIG.GREEN_BACKGROUND);
-    const backdrop = byId("scene-backdrop");
-    backdrop.classList.toggle("has-lobby-image", lobby);
-    backdrop.classList.toggle("has-green-image", green);
-    if (lobby) {
-      byId("lobby-art").style.backgroundImage = `url("${CONFIG.LOBBY_BACKGROUND}")`;
-      byId("lobby-art").style.backgroundSize = "cover";
-      byId("lobby-art").style.backgroundPosition = "center top";
-    }
-    if (green) {
-      byId("green-art").style.backgroundImage = `url("${CONFIG.GREEN_BACKGROUND}")`;
-      byId("green-art").style.backgroundSize = "cover";
-      byId("green-art").style.backgroundPosition = "center top";
-    }
-  }
-
-  function initializeForest() {
-    const forest = document.querySelector(".forest-line");
-    for (let index = 0; index < 25; index += 1) {
-      const tree = document.createElement("span");
-      tree.className = "forest-tree";
-      tree.style.setProperty("--tree-height", `${48 + Math.random() * 48}%`);
-      forest.append(tree);
-    }
   }
 
   function makeGift(position, index) {
@@ -3135,11 +3114,9 @@
     state.musicBaseVolume = 0.7;
     updateMusicVolume();
     state.selectedCard = readPersistedCard();
-    initializeForest();
     updateCanvasSize();
     startSnow();
     await preloadImages(imagePaths);
-    applyBackgroundImages();
     await new Promise((resolve) => window.setTimeout(resolve, 220));
     elements.loading.hidden = true;
     elements.splash.hidden = false;
