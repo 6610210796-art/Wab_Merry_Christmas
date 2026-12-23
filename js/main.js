@@ -800,6 +800,7 @@
     // Lock first: any repeat tap/keypress from here on is ignored.
     openingPhase = "expanding";
     continueArmed = false;
+    elements.openGift.classList.remove("card-on-display");
     hideContinueButton(false);
     stopCoins2(true);
     expandCardToScene3(state.currentGift);
@@ -1081,6 +1082,7 @@
     showTimer = window.setTimeout(() => {
       if (state.scene !== "two" || state.currentGift !== openingGift || openingPhase !== "opening") return;
       openingPhase = "showing";
+      elements.openGift.classList.add("card-on-display");
       // Bake the mask window's grown transform into plain layout now
       // that the box/lid/light are gone: the indefinite hold then has no
       // scaled ancestor repainting every bob frame. Painted rects are
@@ -1186,6 +1188,7 @@
     window.clearTimeout(exitTimer);
     window.clearTimeout(boxFadeTimer);
     elements.openGift.classList.remove("box-fading");
+    elements.openGift.classList.remove("card-on-display");
     hideContinueButton(true);
     elements.continueButton.style.top = "";
     elements.sceneTwo.classList.remove("hold-bg-on");

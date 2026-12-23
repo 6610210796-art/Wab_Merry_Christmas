@@ -885,7 +885,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
 
   .open-stage { padding: max(64px, calc(env(safe-area-inset-top) + 54px)) 12px max(12px, env(safe-area-inset-bottom)); }
   .open-gift { width: min(78vw, 350px); margin-top: 0; --card-rise: calc(min(78vw, 350px) * .56); }
-  .scene-two .revealed-card-window,
+  /* Keep the rising card masked by the gift mouth. Reveal the sticker's
+     overhang only once the card has reached its centered hold position. */
+  .scene-two .revealed-card-window { overflow: hidden; }
+  .scene-two .open-gift.card-on-display .revealed-card-window { overflow: visible; }
   .scene-two .card-wrapper { overflow: visible; }
   .helper-sticker {
     position: relative;
