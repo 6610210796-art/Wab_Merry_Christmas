@@ -30,18 +30,10 @@
     next: byId("next-button"),
     chooseAgain: byId("choose-again-button"),
     trainCard: byId("train-card"),
-    trainCardEmpty: byId("train-card-empty"),
-    trainCardChoose: byId("train-card-choose"),
     audioToggle: byId("audio-toggle"),
     audioControls: byId("audio-controls"),
     volume: byId("volume-control"),
     toast: byId("toast"),
-    saveModal: byId("save-modal"),
-    saveModalPreview: byId("save-modal-preview"),
-    saveModalClose: byId("save-modal-close"),
-    saveModalScrim: byId("save-modal-scrim"),
-    saveModalInApp: byId("save-modal-inapp"),
-    saveModalCopy: byId("save-modal-copy"),
     snowCanvas: byId("snow-canvas"),
     fireworksCanvas: byId("fireworks-canvas"),
     train: byId("train")
@@ -63,7 +55,6 @@
     musicBaseVolume: Number(elements.volume.value) || 0.7,
     musicVolumeSupported: null,
     systemPaused: false,
-    scene4Capture: null,
     fireworksRunning: false,
     fireworksFrame: 0,
     snowFrame: 0,
@@ -244,7 +235,7 @@
       .filter((card) => loadedImages.has(card.url));
     const card = randomWithoutRepeat(available, state.lastCard);
     state.lastCard = card;
-    return card || { fallback: true };
+    return card;
   }
 
   function randomHelper() {
@@ -670,41 +661,34 @@
     schedule();
   }
 
-  function fallbackCardMarkup() {
-    return '<article class="wish-card" aria-label="การ์ดตัวอย่างคำอวยพรปีใหม่"><span class="wish-confetti left" aria-hidden="true">● ● ●</span><span class="wish-confetti right" aria-hidden="true">● ● ●</span><p class="wish-card-top"><strong>สวัสดีปีใหม่ 2570</strong>ขอให้ทุกท่านและครอบครัว<br>มีความสุข สุขภาพแข็งแรง<br>และสมหวังในทุกสิ่งตลอดปีใหม่นี้<br><small>ด้วยความปรารถนาดีจากคณะผู้บริหาร</small></p><div><div class="wish-avatar" aria-hidden="true"></div><p class="wish-name">ชื่อ–นามสกุล ผู้บริหาร</p><p class="wish-role">ตำแหน่ง · อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้</p></div><p class="wish-footer">ตัวอย่างการ์ด — แทนที่ด้วยไฟล์การ์ดจริงได้เลย</p></article>';
-  }
-
   function setCardContent(target, card) {
     target.replaceChildren();
-    // Stamp which card this node shows so renderTrainCard can recognize
-    // "already showing this card" (the opening animation moved the single
-    // #train-card node into the gift box) and skip rebuilding its DOM.
-    target.dataset.cardKey = card && card.url ? "u:" + card.url : "fallback";
-    if (card && card.url) {
-      const image = document.createElement("img");
-      image.src = card.url;
-      image.alt = "การ์ดคำอวยพรจากผู้บริหาร";
-      image.draggable = false;
-      target.append(image);
-    } else {
-      target.innerHTML = fallbackCardMarkup();
+    if (!card?.url || !loadedImages.has(card.url)) {
+      delete target.dataset.cardKey;
+      return false;
     }
+    target.dataset.cardKey = "u:" + card.url;
+    const image = document.createElement("img");
+    image.src = card.url;
+    image.alt = "Greeting card";
+    image.draggable = false;
+    image.onerror = () => {
+      target.replaceChildren();
+      delete target.dataset.cardKey;
+      showToast("The greeting card could not be displayed. Please refresh and try again.");
+    };
+    target.append(image);
+    return true;
   }
-
-  /* Persist the card the user just opened (kept in State and mirrored to
-     localStorage) so Scene 4 can hold it on screen and it survives BACK
-     navigation and reloads. Storage may be unavailable (private mode);
-     State alone still carries the current session. */
   function persistSelectedCard(card) {
-    const saved = card && card.url
-      ? { filename: card.filename || "", url: card.url, savedAt: Date.now() }
-      : { fallback: true, savedAt: Date.now() };
-    state.selectedCard = saved;
-    try {
-      window.localStorage.setItem("selectedGreetingCard", JSON.stringify(saved));
-    } catch (error) {
-      // State-only fallback is enough for this session.
+    if (!card?.url || !loadedImages.has(card.url)) {
+      state.selectedCard = null;
+      try { window.localStorage.removeItem("selectedGreetingCard"); } catch (error) { /* Storage may be unavailable. */ }
+      return;
     }
+    const saved = { filename: card.filename, url: card.url, savedAt: Date.now() };
+    state.selectedCard = saved;
+    try { window.localStorage.setItem("selectedGreetingCard", JSON.stringify(saved)); } catch (error) { /* State remains available for this session. */ }
   }
 
   function readPersistedCard() {
@@ -712,39 +696,28 @@
       const raw = window.localStorage.getItem("selectedGreetingCard");
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object") return null;
-      if (parsed.fallback === true) return { fallback: true };
-      if (typeof parsed.url === "string" && parsed.url) {
-        return { filename: parsed.filename || "", url: parsed.url };
-      }
-      return null;
+      const card = CONFIG.CARDS
+        .map((filename) => ({ filename, url: CONFIG.CARD_DIRECTORY + filename }))
+        .find((candidate) => candidate.url === parsed?.url && loadedImages.has(candidate.url));
+      return card || null;
     } catch (error) {
       return null;
     }
   }
 
-  /* Show the persisted card full-frame in Scene 4 (original artwork, no
-     overlay text), or the choose-a-gift fallback when nothing is saved. */
   function renderTrainCard() {
     const card = state.selectedCard || readPersistedCard();
-    if (!card) {
+    if (!card?.url || !loadedImages.has(card.url)) {
       elements.trainCard.hidden = true;
       elements.trainCard.replaceChildren();
       delete elements.trainCard.dataset.cardKey;
-      elements.trainCardEmpty.hidden = false;
-      return;
+      return false;
     }
     state.selectedCard = card;
-    const usable = card.url && loadedImages.has(card.url) ? card : { fallback: true };
-    // Single card element: if the node already shows this exact card (it
-    // was filled when the gift opened and rides the wrapper), keep its DOM
-    // untouched — no rebuild at the scene change.
-    const usableKey = usable.url ? "u:" + usable.url : "fallback";
-    if (elements.trainCard.dataset.cardKey !== usableKey) setCardContent(elements.trainCard, usable);
+    if (elements.trainCard.dataset.cardKey !== "u:" + card.url) setCardContent(elements.trainCard, card);
     elements.trainCard.hidden = false;
-    elements.trainCardEmpty.hidden = true;
+    return true;
   }
-
   function cleanupHelperSplit() {
     const sticker = elements.helper;
     sticker.querySelectorAll(".helper-half").forEach((half) => half.remove());
@@ -1060,6 +1033,10 @@
     if (!state.currentGift || elements.openGift.classList.contains("opened")) return;
     const openingGift = state.currentGift;
     state.currentCard = randomCard();
+    if (!state.currentCard) {
+      showToast("Greeting cards could not be loaded. Please refresh and try again.");
+      return;
+    }
     persistSelectedCard(state.currentCard);
     const helper = randomHelper();
     if (helper) {
@@ -1175,7 +1152,6 @@
       state.bannerPlaced = true;
       elements.banner.classList.add("pinned");
       renderTrainCard();
-      if (window.matchMedia("(max-width: 768px)").matches) prepareMobileSceneCapture();
     }
   }
 
@@ -1516,64 +1492,6 @@
     state.toastTimer = window.setTimeout(() => elements.toast.classList.remove("visible"), 2600);
   }
 
-  function drawFallbackCard() {
-    const size = 1200;
-    const canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas is unavailable for exporting the sample card.");
-
-    const gradient = ctx.createLinearGradient(0, 0, size, size);
-    gradient.addColorStop(0, "#11784f");
-    gradient.addColorStop(1, "#043a2b");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, size, size);
-    ctx.strokeStyle = "#d5b541";
-    ctx.lineWidth = 18;
-    ctx.strokeRect(22, 22, size - 44, size - 44);
-    ctx.strokeStyle = "rgba(242,211,113,.65)";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(48, 48, size - 96, size - 96);
-
-    roundedRect(ctx, 110, 125, 980, 420, 42, "#fffefa");
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#105b43";
-    ctx.font = "600 72px Kanit, sans-serif";
-    ctx.fillText("สวัสดีปีใหม่ 2570", 600, 235);
-    ctx.font = "400 48px Kanit, sans-serif";
-    ctx.fillText("ขอให้ทุกท่านและครอบครัว", 600, 330);
-    ctx.fillText("มีความสุข สุขภาพแข็งแรง", 600, 400);
-    ctx.fillText("และสมหวังในทุกสิ่งตลอดปีใหม่นี้", 600, 470);
-    ctx.fillStyle = "#82988e";
-    ctx.font = "400 31px Kanit, sans-serif";
-    ctx.fillText("ด้วยความปรารถนาดีจากคณะผู้บริหาร", 600, 518);
-    ctx.beginPath();
-    ctx.arc(600, 710, 105, 0, Math.PI * 2);
-    ctx.fillStyle = "#edf2e8";
-    ctx.fill();
-    ctx.strokeStyle = "#d5b541";
-    ctx.lineWidth = 8;
-    ctx.stroke();
-    ctx.fillStyle = "#b5c5bd";
-    ctx.beginPath();
-    ctx.arc(600, 682, 37, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(600, 770, 63, 42, 0, Math.PI, 0);
-    ctx.fill();
-    ctx.fillStyle = "#fff8e7";
-    ctx.font = "600 44px Kanit, sans-serif";
-    ctx.fillText("ชื่อ–นามสกุล ผู้บริหาร", 600, 890);
-    ctx.fillStyle = "#e5c748";
-    ctx.font = "500 30px Kanit, sans-serif";
-    ctx.fillText("ตำแหน่ง · อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้", 600, 945);
-    ctx.fillStyle = "#e8c248";
-    ctx.font = "600 33px Georgia, serif";
-    ctx.fillText("•  •  •", 600, 1052);
-    return canvas;
-  }
-
   function roundedRect(ctx, x, y, width, height, radius, color) {
     ctx.fillStyle = color;
     ctx.beginPath();
@@ -1590,27 +1508,18 @@
   }
 
   async function saveCard() {
-    const filename = CONFIG.DOWNLOAD_FILENAME;
-    let canvas;
-    if (state.currentCard && state.currentCard.url) {
-      const image = loadedImages.get(state.currentCard.url);
-      if (!image) throw new Error("The selected greeting-card image is no longer available.");
-      canvas = document.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("Canvas is unavailable for exporting the selected card.");
-      context.drawImage(image, 0, 0);
-    } else {
-      await document.fonts.ready;
-      canvas = drawFallbackCard();
-    }
-
-    const dataUrl = canvas.toDataURL("image/png");
-    downloadUrl(dataUrl, filename);
-    showToast("บันทึกภาพสำเร็จ / Saved");
+    const card = state.currentCard;
+    const image = card?.url ? loadedImages.get(card.url) : null;
+    if (!image || !image.naturalWidth || !image.naturalHeight) throw new Error("The selected greeting card is unavailable.");
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas is unavailable for exporting the selected card.");
+    context.drawImage(image, 0, 0);
+    downloadUrl(canvas.toDataURL("image/png"), CONFIG.DOWNLOAD_FILENAME);
+    showToast("Saved");
   }
-
   function drawImageCover(ctx, image, x, y, width, height) {
     const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
     const drawnWidth = image.naturalWidth * scale;
@@ -1845,7 +1754,7 @@
         cardSource.height = image.naturalHeight;
         cardSource.getContext("2d").drawImage(image, 0, 0);
       } else {
-        cardSource = drawFallbackCard();
+        throw new Error("The selected greeting card is unavailable for export.");
       }
       // 560px card (up from 480px): centered at x=960, top edge at y=152
       // (clear of the RSP mark and banner) and bottom edge at y=712 (clear
@@ -1881,229 +1790,6 @@
     } finally {
       elements.app.classList.remove("scene-capturing");
     }
-  }
-
-  let mobileCaptureJob = 0;
-  let mobileCaptureModalUrl = "";
-  function prepareMobileSceneCapture() {
-    if (state.scene !== "four" || !window.matchMedia("(max-width: 768px)").matches) return;
-    const job = ++mobileCaptureJob;
-    state.scene4Capture = null;
-    const label = elements.save.querySelector("span");
-    if (label) label.textContent = "กำลังเตรียมภาพ...";
-    elements.save.disabled = true;
-    elements.save.setAttribute("aria-busy", "true");
-    requestAnimationFrame(() => {
-      createMobileSceneCapture().then((file) => {
-        if (job !== mobileCaptureJob || state.scene !== "four") return;
-        state.scene4Capture = file;
-      }).catch((error) => {
-        console.error("Could not prepare the mobile scene image.", error);
-      }).finally(() => {
-        if (job !== mobileCaptureJob) return;
-        if (label) label.textContent = "บันทึกภาพ";
-        elements.save.disabled = false;
-        elements.save.removeAttribute("aria-busy");
-      });
-    });
-  }
-
-  const mobileCaptureFontSpecs = [
-    { spec: '600 72px "Kanit"', sample: "สวัสดีปีใหม่ 2570" },
-    { spec: '400 48px "Kanit"', sample: "ขอให้ทุกท่านและครอบครัว" },
-    { spec: '400 31px "Kanit"', sample: "ด้วยความปรารถนาดีจากคณะผู้บริหาร" },
-    { spec: '600 44px "Kanit"', sample: "ชื่อ–นามสกุล ผู้บริหาร" },
-    { spec: '500 30px "Kanit"', sample: "ตำแหน่ง · อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้" },
-    { spec: '900 38px "Playfair Display"', sample: "Merry Christmas & Happy New Year" },
-    { spec: '800 30px "LINE Seed Sans TH"', sample: "อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้" }
-  ];
-
-  function debugCaptureEnabled() {
-    return new URLSearchParams(window.location.search).get("debug") === "1";
-  }
-
-  function updateCaptureDebug(canvas, lines) {
-    if (!debugCaptureEnabled()) return;
-    let panel = document.getElementById("mobile-capture-debug");
-    if (!panel) {
-      panel = document.createElement("pre");
-      panel.id = "mobile-capture-debug";
-      panel.style.cssText = "position:fixed;z-index:1000;right:6px;bottom:6px;max-width:min(92vw,520px);max-height:38vh;overflow:auto;margin:0;padding:8px;border:1px solid #f5c542;border-radius:8px;background:rgba(0,0,0,.88);color:#fff;font:10px/1.35 monospace;white-space:pre-wrap;pointer-events:none";
-      document.body.append(panel);
-    }
-    panel.textContent = [
-      `UA: ${navigator.userAgent}`,
-      `Canvas: ${canvas.width}x${canvas.height}`,
-      ...lines.map((line) => `${line.text} | font=${line.font} | loaded=${line.loaded} | width=${line.width.toFixed(2)} | align=${line.align} | x=${line.x}`)
-    ].join("\n");
-  }
-
-  function drawCenteredMobileText(ctx, text, cx, y, options, debugLines) {
-    const family = options.family;
-    const weight = options.weight || 400;
-    const maxWidth = options.maxWidth;
-    const minSize = options.minFontSize || 18;
-    const loaded = document.fonts.check(`${weight} ${options.size}px "${family}"`, text);
-    const selectedFamily = loaded ? `"${family}", sans-serif` : '"Noto Sans Thai", "Sarabun", sans-serif';
-    let size = options.size;
-    const fontAt = (px) => `${weight} ${px}px ${selectedFamily}`;
-    const measured = () => {
-      const width = ctx.measureText(text).width;
-      if (Number.isFinite(width) && width > 0) return width;
-      const count = window.Intl?.Segmenter
-        ? [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].length
-        : Array.from(text).length;
-      return count * size * .55;
-    };
-    ctx.textAlign = "center";
-    ctx.textBaseline = "alphabetic";
-    ctx.font = fontAt(size);
-    let width = measured();
-    while (width > maxWidth && size > minSize) {
-      size -= 1;
-      ctx.font = fontAt(size);
-      width = measured();
-    }
-    ctx.textAlign = "center";
-    ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = options.color;
-    ctx.fillText(text, cx, y, maxWidth);
-    debugLines.push({ text, font: ctx.font, loaded, width, align: ctx.textAlign, x: cx });
-  }
-
-  function drawMobileFallbackCard(ctx, debugLines) {
-    const size = 1200;
-    const gradient = ctx.createLinearGradient(0, 0, size, size);
-    gradient.addColorStop(0, "#11784f"); gradient.addColorStop(1, "#043a2b");
-    ctx.fillStyle = gradient; ctx.fillRect(0, 0, size, size);
-    ctx.strokeStyle = "#d5b541"; ctx.lineWidth = 18; ctx.strokeRect(22, 22, size - 44, size - 44);
-    ctx.strokeStyle = "rgba(242,211,113,.65)"; ctx.lineWidth = 3; ctx.strokeRect(48, 48, size - 96, size - 96);
-    roundedRect(ctx, 110, 125, 980, 420, 42, "#fffefa");
-    const cardLine = (text, y, font, maxWidth, color = "#105b43") => drawCenteredMobileText(ctx, text, 600, y, { ...font, color, maxWidth, minFontSize: 20 }, debugLines);
-    cardLine("สวัสดีปีใหม่ 2570", 225, { family: "Kanit", weight: 600, size: 72 }, 900);
-    cardLine("ขอให้ทุกท่านและครอบครัว", 330, { family: "Kanit", weight: 400, size: 48 }, 880);
-    cardLine("มีความสุข สุขภาพแข็งแรง", 400, { family: "Kanit", weight: 400, size: 48 }, 880);
-    cardLine("และสมหวังในทุกสิ่งตลอดปีใหม่นี้", 470, { family: "Kanit", weight: 400, size: 48 }, 880);
-    cardLine("ด้วยความปรารถนาดีจากคณะผู้บริหาร", 518, { family: "Kanit", weight: 400, size: 31 }, 900, "#82988e");
-    ctx.beginPath(); ctx.arc(600, 710, 105, 0, Math.PI * 2); ctx.fillStyle = "#edf2e8"; ctx.fill(); ctx.strokeStyle = "#d5b541"; ctx.lineWidth = 8; ctx.stroke();
-    ctx.fillStyle = "#b5c5bd"; ctx.beginPath(); ctx.arc(600, 682, 37, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(600, 770, 63, 42, 0, Math.PI, 0); ctx.fill();
-    cardLine("ชื่อ–นามสกุล ผู้บริหาร", 890, { family: "Kanit", weight: 600, size: 44 }, 1000, "#fff8e7");
-    cardLine("ตำแหน่ง · อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้", 945, { family: "Kanit", weight: 500, size: 30 }, 1040, "#e5c748");
-    cardLine("•  •  •", 1052, { family: "Georgia", weight: 600, size: 33 }, 1040, "#e8c248");
-    return ctx.canvas;
-  }
-
-  async function loadMobileCaptureFonts() {
-    const deadline = performance.now() + 2000;
-    const timeoutAtDeadline = (promise) => new Promise((resolve) => {
-      const timer = window.setTimeout(resolve, Math.max(0, deadline - performance.now()));
-      Promise.resolve(promise).then(() => { clearTimeout(timer); resolve(); }, () => { clearTimeout(timer); resolve(); });
-    });
-    let stylesheetReady = Promise.resolve();
-    if (!document.querySelector('link[data-line-seed-800]')) {
-      stylesheetReady = new Promise((resolve) => {
-        const link = document.createElement("link");
-        link.rel = "stylesheet";
-        link.dataset.lineSeed800 = "";
-        link.href = "https://cdn.jsdelivr.net/fontsource/css/line-seed-sans-th@5.2.1/800.css";
-        link.onload = resolve;
-        link.onerror = resolve;
-        document.head.appendChild(link);
-      });
-    }
-    const fontLoads = mobileCaptureFontSpecs.map(({ spec, sample }) => document.fonts.load(spec, sample).catch(() => []));
-    await timeoutAtDeadline(Promise.all([stylesheetReady, ...fontLoads]));
-    await timeoutAtDeadline(document.fonts.ready);
-  }
-
-  async function createMobileSceneCapture() {
-    await loadMobileCaptureFonts();
-    const canvas = document.createElement("canvas");
-    canvas.width = 1080;
-    canvas.height = 1920;
-    const ctx = canvas.getContext("2d", { alpha: false });
-    if (!ctx) throw new Error("Canvas is unavailable for capturing Scene 4.");
-    const background = loadedImages.get(CONFIG.GREEN_BACKGROUND);
-    if (background?.decode) await background.decode().catch(() => {});
-    if (background) drawImageCover(ctx, background, 0, 0, canvas.width, canvas.height);
-    else { ctx.fillStyle = "#06472f"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
-
-    const card = state.selectedCard || readPersistedCard() || state.currentCard;
-    const cardImage = card?.url ? loadedImages.get(card.url) : null;
-    if (cardImage?.decode) await cardImage.decode().catch(() => {});
-    const debugLines = [];
-    const size = 700;
-    const cardX = (canvas.width - size) / 2;
-    const cardY = 650;
-    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.42)"; ctx.shadowBlur = 35; ctx.shadowOffsetY = 12;
-    ctx.fillStyle = "#dfb84e"; ctx.fillRect(cardX - 4, cardY - 4, size + 8, size + 8); ctx.restore();
-    if (cardImage) {
-      const scale = Math.min(size / cardImage.naturalWidth, size / cardImage.naturalHeight);
-      const dw = cardImage.naturalWidth * scale, dh = cardImage.naturalHeight * scale;
-      ctx.drawImage(cardImage, cardX + (size - dw) / 2, cardY + (size - dh) / 2, dw, dh);
-    } else {
-      ctx.save(); ctx.translate(cardX, cardY); ctx.scale(size / 1200, size / 1200);
-      drawMobileFallbackCard(ctx, debugLines);
-      ctx.restore();
-    }
-
-    const banner = elements.banner;
-    const english = banner.querySelector(".banner-english")?.textContent.trim() || "Merry Christmas & Happy New Year";
-    const thai = banner.querySelector(".banner-thai")?.textContent.trim() || "อุทยานวิทยาศาสตร์ภูมิภาค ภาคใต้";
-    const bannerW = 780, bannerH = 144, bx = (canvas.width - bannerW) / 2, by = 250;
-    const gold = ctx.createLinearGradient(bx, by, bx + bannerW, by + bannerH);
-    gold.addColorStop(0, "#f3cf63"); gold.addColorStop(.5, "#e2a933"); gold.addColorStop(1, "#d99a22");
-    roundedRect(ctx, bx, by, bannerW, bannerH, 18, gold);
-    ctx.strokeStyle = "#fff1c1"; ctx.lineWidth = 3; ctx.strokeRect(bx + 12, by + 12, bannerW - 24, bannerH - 24);
-    drawCenteredMobileText(ctx, english, canvas.width / 2, by + 52, { family: "Playfair Display", weight: 900, size: 38, minFontSize: 22, maxWidth: bannerW - 36, color: "#7a0f1c" }, debugLines);
-    drawCenteredMobileText(ctx, thai, canvas.width / 2, by + 111, { family: "LINE Seed Sans TH", weight: 800, size: 30, minFontSize: 20, maxWidth: bannerW - 36, color: "#3a2204" }, debugLines);
-
-    // Use the live SVG artwork, scaled to sit below the card with its wheels on the rail.
-    drawCaptureTrackMobile(ctx, 1910);
-    await drawTrainMobile(ctx, 1840);
-    updateCaptureDebug(canvas, debugLines);
-    const blob = await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("PNG encoding failed.")), "image/png"));
-    return new File([blob], "christmas-scene-2027.png", { type: "image/png" });
-  }
-
-  function drawCaptureTrackMobile(ctx, y) {
-    const h = 96, top = y - h;
-    ctx.fillStyle = "rgba(92,62,31,.85)"; ctx.fillRect(0, top, 1080, h);
-    ctx.fillStyle = "rgba(75,51,31,.85)";
-    for (let x = 0; x < 1080; x += 46) ctx.fillRect(x, top, 11, h);
-    ctx.fillStyle = "#d8ddd0"; ctx.fillRect(0, top + 22, 1080, 4); ctx.fillRect(0, top + 54, 1080, 4);
-  }
-
-  async function drawTrainMobile(ctx, railY) {
-    const svg = document.querySelector(".train-svg"); if (!svg) return;
-    const clone = svg.cloneNode(true); clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-    clone.setAttribute("width", "1110"); clone.setAttribute("height", "250");
-    clone.querySelectorAll(".wheel").forEach((wheel) => { wheel.setAttribute("fill", "#343c40"); wheel.setAttribute("stroke", "#9ca8a7"); wheel.setAttribute("stroke-width", "6"); });
-    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" }));
-    try {
-      const image = new Image(); await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = url; });
-      const w = 900, h = w * 250 / 1110; ctx.drawImage(image, (1080 - w) / 2, railY - h + 30, w, h);
-    } finally { URL.revokeObjectURL(url); }
-  }
-
-  function showSaveModal() {
-    const file = state.scene4Capture;
-    if (!file) { showToast("กำลังเตรียมภาพ กรุณาลองอีกครั้ง"); prepareMobileSceneCapture(); return; }
-    if (mobileCaptureModalUrl) URL.revokeObjectURL(mobileCaptureModalUrl);
-    mobileCaptureModalUrl = URL.createObjectURL(file);
-    elements.saveModalPreview.src = mobileCaptureModalUrl;
-    const inApp = /FBAN|FBAV|Messenger|Line\/|Instagram/i.test(navigator.userAgent);
-    elements.saveModalInApp.hidden = !inApp;
-    elements.saveModalCopy.hidden = !inApp;
-    elements.saveModal.hidden = false;
-  }
-
-  function closeSaveModal() {
-    elements.saveModal.hidden = true;
-    elements.saveModalPreview.removeAttribute("src");
-    if (mobileCaptureModalUrl) URL.revokeObjectURL(mobileCaptureModalUrl);
-    mobileCaptureModalUrl = "";
   }
 
   function downloadUrl(dataUrl, filename) {
@@ -3053,46 +2739,18 @@
   elements.continueButton.addEventListener("click", continueFromShow);
   elements.openGift.addEventListener("click", continueFromShow);
   elements.save.addEventListener("click", () => {
-    if (state.scene === "four" && window.matchMedia("(max-width: 768px)").matches) {
-      const file = state.scene4Capture;
-      if (!file) { showToast("กำลังเตรียมภาพ กรุณาลองอีกครั้ง"); return; }
-      if (navigator.share && navigator.canShare) {
-        try {
-          if (navigator.canShare({ files: [file] })) {
-            navigator.share({ files: [file], title: "Merry Christmas & Happy New Year" }).catch((error) => {
-              if (error?.name !== "AbortError") showSaveModal();
-            });
-            return;
-          }
-        } catch (error) { /* unsupported share, use the in-page save modal */ }
-      }
-      showSaveModal();
-      return;
-    }
     const task = state.scene === "four" ? saveScene4Capture() : saveCard();
     task.catch((error) => {
       console.error("Could not save the selected greeting card.", error);
       showToast("บันทึกไม่สำเร็จ โปรดลองอีกครั้ง / Save failed");
     });
   });
-  elements.saveModalClose.addEventListener("click", closeSaveModal);
-  elements.saveModalScrim.addEventListener("click", closeSaveModal);
-  elements.saveModalCopy.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      elements.saveModalCopy.textContent = "คัดลอกแล้ว";
-    } catch (error) { elements.saveModalCopy.textContent = "คัดลอกไม่ได้"; }
-  });
   elements.next.addEventListener("click", () => showScene("four"));
   elements.chooseAgain.addEventListener("click", beginSceneOne);
-  elements.trainCardChoose.addEventListener("click", beginSceneOne);
   document.addEventListener("visibilitychange", onVisibilityChange);
   window.addEventListener("pagehide", pauseMusicForPageHide);
   window.addEventListener("pageshow", resumeMusicAfterPageShow);
   window.addEventListener("resize", updateCanvasSize, { passive: true });
-  window.addEventListener("resize", () => {
-    if (state.scene === "four" && window.matchMedia("(max-width: 768px)").matches) prepareMobileSceneCapture();
-  }, { passive: true });
   reducedMotion.addEventListener?.("change", () => {
     if (reducedMotion.matches) stopFireworks();
     else startFireworks();

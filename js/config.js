@@ -1,6 +1,21 @@
-/* Add approved executive-card filenames to CARDS and place them in assets/img/cards/. */
+/* Executive greeting cards served from the same origin in assets/img/cards/. */
 window.APP_CONFIG = {
-  CARDS: [],
+  CARDS: [
+    "card-01.png",
+    "card-02.png",
+    "card-03.png",
+    "card-04.png",
+    "card-05.png",
+    "card-06.png",
+    "card-07.png",
+    "card-08.png",
+    "card-09.png",
+    "card-10.png",
+    "card-11.png",
+    "card-12.png",
+    "card-13.png",
+    "card-14.png"
+  ],
   HELPERS: [
     "Dog 1.png",
     "Dog 3.png",

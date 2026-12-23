@@ -697,7 +697,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
 .scene-four.entering .train-track { animation: sceneFadeIn .6s ease both; }
 .scene-four.entering .train { animation: train-pass 26s linear infinite, sceneFadeIn .6s ease .15s both; }
 .scene-four.entering .train-card-actions { animation: sceneFadeIn .6s ease .3s both; }
-.scene-four.entering .train-card-empty { animation: sceneFadeIn .6s ease .3s both; }
 @keyframes sceneFadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 .scene-three { display:none; align-items:center; justify-content:center; flex-direction:column; gap:17px; padding:95px 16px max(16px, env(safe-area-inset-bottom)); }
@@ -712,7 +711,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
   transform: translateZ(0);
 }
 .card-display { width:min(calc(100vh - 170px), 82vw, 620px); flex:0 0 auto; max-height:80vh; aspect-ratio:1; border:1px solid rgba(245,197,66,.8); box-shadow:0 15px 48px rgba(0,0,0,.4),0 0 24px rgba(255,209,94,.12); overflow:hidden; background:#075238; }
-.card-display img, .train-card img { display:block; width:100%; height:100%; object-fit:contain; }
+.card-display img, .train-card img { display:block; width:100%; height:100%; max-width:100%; max-height:100%; object-fit:contain; }
 .card-display { position:relative; z-index:1; }
 .card-actions { position:relative; z-index:1; }
 .coin-layer { position:absolute; z-index:0; inset:0; overflow:hidden; pointer-events:none; }
@@ -732,19 +731,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
   will-change:transform;
 }
 .coin.silver { background:linear-gradient(110deg,#fff,#a9b5b8 55%,#fff); box-shadow:0 0 8px rgba(255,255,255,.43); }
-.wish-card { position:relative; display:flex; flex-direction:column; justify-content:space-between; width:100%; height:100%; padding:6%; overflow:hidden; color:#f8edc8; text-align:center; background:radial-gradient(circle at 50% 0%,#127750,#064632 70%); border:8px solid #bf9d31; box-shadow:inset 0 0 0 3px #14563e,inset 0 0 0 5px rgba(247,207,82,.48); }
-.wish-card::before { content:""; position:absolute; inset:3%; border:1px solid rgba(238,199,83,.52); pointer-events:none; }
-.wish-card-top { position:relative; margin:0; padding:7% 5% 4%; border-radius:24px; background:#fffefa; color:#125c43; box-shadow:0 5px 14px rgba(0,0,0,.16); font-size:clamp(13px,2.2vw,25px); line-height:1.75; }
-.wish-card-top strong { display:block; margin-bottom:5px; font-size:1.23em; }
-.wish-card-top small { color:#7f9b8e; font-size:.57em; }
-.wish-avatar { position:relative; display:grid; place-items:center; width:19%; aspect-ratio:1; margin:2% auto 1%; border:3px solid #dab83f; border-radius:50%; background:#e8f0e9; }
-.wish-avatar::before { content:""; position:absolute; top:20%; width:32%; aspect-ratio:1; border-radius:50%; background:#b5c5bd; }
-.wish-avatar::after { content:""; position:absolute; bottom:14%; width:64%; height:33%; border-radius:55% 55% 10% 10%; background:#b5c5bd; }
-.wish-name { margin:2% 0 0; font-size:clamp(15px,2.1vw,24px); font-weight:600; }
-.wish-role { margin:0; color:#e4c34d; font-size:clamp(10px,1.3vw,15px); }
-.wish-footer { margin:2% 0 0; color:rgba(255,255,255,.5); font-size:clamp(7px,.9vw,11px); }
-.wish-confetti { position:absolute; top:2%; color:#e8c248; letter-spacing:.3em; font-size:14px; }
-.wish-confetti.left { left:4%; }.wish-confetti.right { right:4%; }
 .card-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; }
 .action-button { min-width:105px; min-height:56px; padding:8px 18px; display:flex; flex-direction:column; justify-content:center; align-items:center; border-radius:999px; border:1px solid rgba(255,229,157,.75); cursor:pointer; color:#fff9e7; box-shadow:0 7px 16px rgba(0,0,0,.3); transition:transform .18s, filter .18s; }
 .action-button:hover { transform:translateY(-2px); filter:brightness(1.09); }
@@ -753,16 +739,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
 .save-button { color:#34220a; background:linear-gradient(#fff0ad,#efb92f); }.next-button { background:linear-gradient(#ed3352,#ae0927); }.back-button { background:rgba(35,39,35,.84); }
 .toast { position:fixed; z-index:14; bottom:max(22px,env(safe-area-inset-bottom)); left:50%; transform:translate(-50%,18px); padding:11px 20px; border-radius:30px; color:#fff; background:rgba(6,104,64,.94); border:1px solid rgba(246,219,113,.75); opacity:0; transition:opacity .25s,transform .25s; pointer-events:none; white-space:nowrap; }
 .toast.visible { opacity:1; transform:translate(-50%,0); }
-.save-modal { position:fixed; z-index:50; inset:0; display:grid; place-items:center; padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); }
-.save-modal[hidden] { display:none; }
-.save-modal-scrim { position:absolute; inset:0; width:100%; height:100%; border:0; background:rgba(0,0,0,.78); }
-.save-modal-panel { position:relative; z-index:1; width:min(100%,560px); max-height:100%; overflow:auto; padding:20px 14px 16px; border:1px solid rgba(245,197,66,.8); border-radius:16px; color:#fff8e7; background:#073c2b; box-shadow:0 18px 60px rgba(0,0,0,.55); text-align:center; }
-.save-modal-panel h2 { margin:0 34px 8px; color:#f5c542; font-size:20px; }
-.save-modal-instruction, .save-modal-inapp { margin:6px 0 12px; font-size:15px; line-height:1.5; }
-.save-modal-panel img { display:block; width:100%; max-height:68dvh; margin:0 auto; object-fit:contain; background:#06472f; border:1px solid rgba(245,197,66,.6); }
-.save-modal-close { position:absolute; top:8px; right:8px; z-index:2; width:40px; height:40px; border:1px solid rgba(245,197,66,.7); border-radius:50%; color:#fff8e7; background:#10251e; font-size:25px; }
-.save-modal-copy { min-height:44px; margin-top:4px; padding:8px 16px; border:1px solid rgba(255,229,157,.75); border-radius:999px; color:#34220a; background:linear-gradient(#fff0ad,#efb92f); font:inherit; font-size:15px; font-weight:600; line-height:1.2; }
-
 .scene-four { background:transparent; --train-card-size: max(200px, min(48vw,55vh,480px,calc(102vh - 334px))); }
 .scene-four .train-track { position:absolute; z-index:4; left:0; right:0; bottom:4.7%; height:5.5%; border-top:1px solid rgba(255,255,255,.46); background:linear-gradient(180deg,rgba(63,53,35,.8),rgba(92,62,31,.85) 38%,rgba(196,216,218,.35) 41%,rgba(230,243,243,.85) 47%,rgba(68,51,32,.8) 52%,rgba(174,209,213,.55) 58%,transparent 100%); }
 .rail { position:absolute; left:0; right:0; height:4px; background:linear-gradient(#f8f6dd,#858b7c,#fff); box-shadow:0 1px 5px rgba(0,0,0,.5); }
@@ -788,28 +764,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
    so its bottom edge stays above the train lane; its top edge stays below
    the pinned banner and the RSP mark. */
 .train-card { position:absolute; z-index:6; left:50%; top:40%; transform:translate(-50%,-50%); width:var(--train-card-size); aspect-ratio:1; overflow:hidden; border:1px solid rgba(245,197,66,.8); background:#075238; box-shadow:0 15px 48px rgba(0,0,0,.4),0 0 24px rgba(255,209,94,.12); }
-.train-card-empty { position:absolute; z-index:6; left:50%; top:40%; transform:translate(-50%,-50%); width:min(78vw,340px); padding:20px 24px; text-align:center; border:1px solid rgba(245,197,66,.8); border-radius:16px; background:rgba(15,18,22,.8); box-shadow:0 15px 48px rgba(0,0,0,.4); }
-.train-card-empty p { margin:0 0 14px; font-size:16px; line-height:1.55; }
-.train-card-empty .action-button { margin:0 auto; }
-/* The sample-card markup sizes its text against the viewport for the large
-   Scene 3 card; scale it down inside the smaller held card so the whole
-   card (avatar, name, role, footer) stays inside the frame. */
-.train-card .wish-card { padding:5%; }
-.train-card .wish-card-top { padding:6% 4% 3%; font-size:clamp(10px,1.35vw,16px); line-height:1.6; }
-.train-card .wish-avatar { width:16%; }
-.train-card .wish-name { font-size:clamp(11px,1.5vw,17px); }
-.train-card .wish-role { font-size:clamp(8px,.95vw,11px); }
-.train-card .wish-footer { margin-top:1%; font-size:clamp(6px,.7vw,9px); }
 /* SAVE / BACK pair tucked in the top-right corner, directly under the
    audio toggle (which ends ~62px from the top), kept clear of the card. */
 .train-card-actions { position:absolute; z-index:8; top:76px; right:20px; display:flex; gap:8px; }
 .train-card-actions .action-button { min-width:92px; min-height:44px; padding:6px 12px; }
 .train-card-actions .action-button span { font-size:14px; }
-/* While the full-scene capture is rendered, the UI buttons are hidden so
-   the saved souvenir image stays clean (see saveScene4Capture). */
-.app-ui.scene-capturing .audio-controls,
-.app-ui.scene-capturing .train-card-actions,
-.app-ui.scene-capturing .train-card-empty { visibility:hidden !important; }
+/* While capturing, hide the audio controls and action buttons. */
+.app-ui.scene-capturing .audio-controls, .app-ui.scene-capturing .train-card-actions { visibility:hidden !important; }
 
 @keyframes gift-drop { 0% { opacity:0; translate:0 -80vh; } 72% { opacity:1; translate:0 8px; } 86% { translate:0 -5px; } 100% { opacity:1; translate:0 0; } }
 /* Gentle staggered float: rises 6px while tilting +2deg from the gift's
@@ -960,7 +921,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
   .app-ui.scene-is-green .scene-four.active { display: flex; }
   .scene-four { --train-card-size: min(88vw, 350px, 60svh, calc(100svh - 280px)); }
   .scene-four .train-card { position: relative; z-index: 6; top: auto; left: auto; flex: 0 0 auto; width: var(--train-card-size); height: auto; margin: 12px 0 0; transform: none; }
-  .scene-four .train-card-empty { position: relative; top: auto; left: auto; flex: 0 0 auto; margin-top: 12px; transform: none; }
   .mobile-flip-placeholder { visibility: hidden !important; pointer-events: none; }
   .train { width: min(66vw, 260px); max-width: none; bottom: calc(8.99% - 8px + env(safe-area-inset-bottom)); }
   .scene-four .train-track { height: 5.5%; bottom: max(4.7%, env(safe-area-inset-bottom)); }
@@ -970,7 +930,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
   .app-ui.scene-is-green .title-banner .banner-thai { font-size: clamp(9.5px, 2.5vw, 11px); line-height: 1.4; }
   .app-ui.scene-is-green.mobile-flip-preparing > .title-banner,
   .app-ui.scene-is-green.mobile-flip-preparing .scene-four .train-card-actions,
-  .app-ui.scene-is-green.mobile-flip-preparing .scene-four .train-card-empty,
   .scene-backdrop.is-green.mobile-flip-preparing .green-art {
     visibility: hidden;
     opacity: 0;
@@ -998,5 +957,5 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
   .open-gift.opened .gift-beam, .open-gift.opened .gift-beam::after { animation:none !important; }
   .helper-sticker.helper-fading, .open-gift.expanding .gift-box-body, .open-gift.expanding .gift-shadow, .open-gift.expanding .gift-beam, .open-gift.opened .gift-box-body, .open-gift.opened .gift-shadow { transition-duration:.01ms !important; transition-delay:0s !important; }
   .hold-bg, .scene-two::before { transition-duration:.01ms !important; transition-delay:0s !important; }
-  .open-gift.opened .gift-lid, .open-gift.opened .gift-bow, .open-gift.opened .card-wrapper, .open-gift.opened .helper-sticker, .open-gift.opened .helper-half, .open-gift.opened .revealed-card-window, .open-gift.opened .gift-beam, .card-wrapper.is-expanding, .scene-four.entering .train-track, .scene-four.entering .train, .scene-four.entering .train-card-actions, .scene-four.entering .train-card-empty { animation-duration:.01ms !important; animation-delay:0s !important; }
+  .open-gift.opened .gift-lid, .open-gift.opened .gift-bow, .open-gift.opened .card-wrapper, .open-gift.opened .helper-sticker, .open-gift.opened .helper-half, .open-gift.opened .revealed-card-window, .open-gift.opened .gift-beam, .card-wrapper.is-expanding, .scene-four.entering .train-track, .scene-four.entering .train, .scene-four.entering .train-card-actions { animation-duration:.01ms !important; animation-delay:0s !important; }
 }
