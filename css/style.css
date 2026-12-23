@@ -885,10 +885,16 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
 
   .open-stage { padding: max(64px, calc(env(safe-area-inset-top) + 54px)) 12px max(12px, env(safe-area-inset-bottom)); }
   .open-gift { width: min(78vw, 350px); margin-top: 0; --card-rise: calc(min(78vw, 350px) * .56); }
+  .scene-two .revealed-card-window,
+  .scene-two .card-wrapper { overflow: visible; }
   .helper-sticker {
+    position: relative;
+    z-index: 12;
     width: clamp(90px, 28vw, 125px);
     margin-bottom: calc(-12px / var(--card-hold-scale, 1));
     scale: calc(1 / var(--wrap-scale, 1) * var(--sticker-keep, 1));
+    visibility: visible;
+    opacity: 1;
   }
   .continue-button { top: calc(100% + 16px); min-height: 48px; padding: 9px 16px; }
 
@@ -920,11 +926,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
   .app-ui.scene-is-green .scene-four { position: relative; inset: auto; display: none; flex: 1 1 auto; width: 100%; height: auto; min-height: 0; overflow: hidden; flex-direction: column; align-items: center; padding: 0 0 max(8px, env(safe-area-inset-bottom)); }
   .app-ui.scene-is-green .scene-four.active { display: flex; }
   .scene-four { --train-card-size: min(88vw, 350px, 60svh, calc(100svh - 280px)); }
-  .scene-four .train-card { position: relative; z-index: 6; top: auto; left: auto; flex: 0 0 auto; width: var(--train-card-size); height: auto; margin: 12px 0 0; transform: none; }
+  .scene-four .train-card { order: 1; position: relative; z-index: 6; top: auto; left: auto; flex: 0 0 auto; width: var(--train-card-size); height: auto; margin: 12px 0 0; transform: none; }
   .mobile-flip-placeholder { visibility: hidden !important; pointer-events: none; }
   .train { width: min(66vw, 260px); max-width: none; bottom: calc(8.99% - 8px + env(safe-area-inset-bottom)); }
   .scene-four .train-track { height: 5.5%; bottom: max(4.7%, env(safe-area-inset-bottom)); }
-  .train-card-actions { position: relative; z-index: 8; top: auto; right: auto; bottom: auto; left: auto; display: flex; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
+  .train-card-actions { order: 2; position: relative; z-index: 8; top: auto; right: auto; bottom: auto; left: auto; display: flex; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
   .train-card-actions .action-button { min-width: 86px; min-height: 44px; padding: 6px 10px; }
   .app-ui.scene-is-green .title-banner .banner-english { font-size: clamp(12px, 3.4vw, 15px); }
   .app-ui.scene-is-green .title-banner .banner-thai { font-size: clamp(9.5px, 2.5vw, 11px); line-height: 1.4; }
