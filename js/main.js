@@ -34,6 +34,9 @@
     audioControls: byId("audio-controls"),
     volume: byId("volume-control"),
     toast: byId("toast"),
+    imageSavePreview: byId("image-save-preview"),
+    imageSavePreviewImage: byId("image-save-preview-image"),
+    imageSavePreviewClose: byId("image-save-preview-close"),
     snowCanvas: byId("snow-canvas"),
     fireworksCanvas: byId("fireworks-canvas"),
     train: byId("train")
@@ -1041,7 +1044,14 @@
     persistSelectedCard(state.currentCard);
     const helper = randomHelper();
     if (helper) {
-      elements.helperImage.src = processHelperSticker(helper.url);
+      try {
+        elements.helperImage.src = processHelperSticker(helper.url);
+      } catch (error) {
+        // Some iOS in-app browsers reject canvas pixel reads/exports for
+        // large local images. Keep the original same-origin helper visible.
+        console.warn("Could not prepare the helper sticker; using its source image.", error);
+        elements.helperImage.src = helper.url;
+      }
       elements.helperImage.alt = "น้องหมากับซานต้ากำลังดึงการ์ด";
       elements.helper.classList.add("has-image");
       splitHelperImage();
@@ -1103,6 +1113,10 @@
       wrapNow.style.animation = "none";
       wrapNow.style.setProperty("--wrap-scale", String(holdScaleNow));
       wrapNow.style.transform = `translate3d(-50%, 0, 0) scale(${holdScaleNow})`;
+      if (window.matchMedia("(max-width: 768px)").matches) {
+        const keep = parseFloat(getComputedStyle(wrapNow).getPropertyValue("--sticker-keep")) || 1;
+        elements.helper.style.scale = String((1 / holdScaleNow) * keep);
+      }
       showContinueButton();
       continueArmTimer = window.setTimeout(() => { continueArmed = true; }, reducedMotion.matches ? 0 : Math.round(tVar("--open-btn-fade", .5) * 1000));
     }, reducedMotion.matches ? 900 : Math.round(showStart * 1000));
@@ -1189,6 +1203,7 @@
     window.clearTimeout(boxFadeTimer);
     elements.openGift.classList.remove("box-fading");
     elements.openGift.classList.remove("card-on-display");
+    elements.helper.style.removeProperty("scale");
     hideContinueButton(true);
     elements.continueButton.style.top = "";
     elements.sceneTwo.classList.remove("hold-bg-on");
@@ -1520,8 +1535,71 @@
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Canvas is unavailable for exporting the selected card.");
     context.drawImage(image, 0, 0);
-    downloadUrl(canvas.toDataURL("image/png"), CONFIG.DOWNLOAD_FILENAME);
-    showToast("Saved");
+    await deliverPngCanvas(canvas, "christmas-scene-2027.png");
+  }
+
+  function canvasToPngBlob(canvas) {
+    return new Promise((resolve, reject) => {
+      if (typeof canvas.toBlob !== "function") {
+        reject(new Error("PNG export is unavailable in this browser."));
+        return;
+      }
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("PNG export returned an empty image.")), "image/png");
+    });
+  }
+
+  function isIOSDevice() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+
+  let previewObjectUrl = "";
+  function showImageSavePreview(blob) {
+    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+    previewObjectUrl = URL.createObjectURL(blob);
+    elements.imageSavePreviewImage.src = previewObjectUrl;
+    elements.imageSavePreview.hidden = false;
+    elements.imageSavePreviewClose.focus({ preventScroll: true });
+  }
+
+  function closeImageSavePreview() {
+    elements.imageSavePreview.hidden = true;
+    elements.imageSavePreviewImage.removeAttribute("src");
+    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+    previewObjectUrl = "";
+    elements.save.focus({ preventScroll: true });
+  }
+
+  async function deliverPngCanvas(canvas, filename) {
+    const blob = await canvasToPngBlob(canvas);
+    if (isIOSDevice()) {
+      let file = null;
+      try { file = new File([blob], filename, { type: "image/png" }); } catch (error) { /* Preview fallback below. */ }
+      const shareData = file ? { files: [file], title: filename } : null;
+      let canShareFile = Boolean(shareData && typeof navigator.share === "function");
+      if (canShareFile && typeof navigator.canShare === "function") {
+        try { canShareFile = navigator.canShare(shareData); } catch (error) { canShareFile = false; }
+      }
+      if (canShareFile) {
+        try {
+          await navigator.share(shareData);
+          return;
+        } catch (error) {
+          // Cancellation and unavailable in-app share handlers use preview.
+        }
+      }
+      showImageSavePreview(blob);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = filename;
+    link.rel = "noopener";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
   }
   function drawImageCover(ctx, image, x, y, width, height) {
     const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
@@ -1787,22 +1865,10 @@
       drawCaptureTrack(ctx);
       await drawTrainForCapture(ctx);
 
-      const dataUrl = canvas.toDataURL("image/png");
-      downloadUrl(dataUrl, filename);
-      showToast("บันทึกภาพสำเร็จ / Saved");
+      await deliverPngCanvas(canvas, filename);
     } finally {
       elements.app.classList.remove("scene-capturing");
     }
-  }
-
-  function downloadUrl(dataUrl, filename) {
-    const link = document.createElement("a");
-    link.href = dataUrl;
-    link.download = filename;
-    link.rel = "noopener";
-    document.body.append(link);
-    link.click();
-    link.remove();
   }
 
   function stopCoinRain() {
@@ -2747,6 +2813,13 @@
       console.error("Could not save the selected greeting card.", error);
       showToast("บันทึกไม่สำเร็จ โปรดลองอีกครั้ง / Save failed");
     });
+  });
+  elements.imageSavePreviewClose.addEventListener("click", closeImageSavePreview);
+  elements.imageSavePreview.addEventListener("click", (event) => {
+    if (event.target === elements.imageSavePreview) closeImageSavePreview();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !elements.imageSavePreview.hidden) closeImageSavePreview();
   });
   elements.next.addEventListener("click", () => showScene("four"));
   elements.chooseAgain.addEventListener("click", beginSceneOne);

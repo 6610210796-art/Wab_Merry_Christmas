@@ -739,6 +739,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
 .save-button { color:#34220a; background:linear-gradient(#fff0ad,#efb92f); }.next-button { background:linear-gradient(#ed3352,#ae0927); }.back-button { background:rgba(35,39,35,.84); }
 .toast { position:fixed; z-index:14; bottom:max(22px,env(safe-area-inset-bottom)); left:50%; transform:translate(-50%,18px); padding:11px 20px; border-radius:30px; color:#fff; background:rgba(6,104,64,.94); border:1px solid rgba(246,219,113,.75); opacity:0; transition:opacity .25s,transform .25s; pointer-events:none; white-space:nowrap; }
 .toast.visible { opacity:1; transform:translate(-50%,0); }
+.image-save-preview { position:fixed; z-index:40; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom)); background:rgba(8,18,14,.97); color:#fff8e7; text-align:center; }
+.image-save-preview[hidden] { display:none; }
+.image-save-preview p { margin:0; font-size:16px; }
+.image-save-preview img { display:block; max-width:min(100%,700px); max-height:78dvh; object-fit:contain; touch-action:manipulation; }
+.image-save-preview button { min-height:46px; padding:8px 24px; border:1px solid #ffe39a; border-radius:999px; background:#c18c22; color:#fff; font:inherit; }
 .scene-four { background:transparent; --train-card-size: max(200px, min(48vw,55vh,480px,calc(102vh - 334px))); }
 .scene-four .train-track { position:absolute; z-index:4; left:0; right:0; bottom:4.7%; height:5.5%; border-top:1px solid rgba(255,255,255,.46); background:linear-gradient(180deg,rgba(63,53,35,.8),rgba(92,62,31,.85) 38%,rgba(196,216,218,.35) 41%,rgba(230,243,243,.85) 47%,rgba(68,51,32,.8) 52%,rgba(174,209,213,.55) 58%,transparent 100%); }
 .rail { position:absolute; left:0; right:0; height:4px; background:linear-gradient(#f8f6dd,#858b7c,#fff); box-shadow:0 1px 5px rgba(0,0,0,.5); }
@@ -895,7 +900,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
     z-index: 12;
     width: clamp(90px, 28vw, 125px);
     margin-bottom: calc(-12px / var(--card-hold-scale, 1));
-    scale: calc(1 / var(--wrap-scale, 1) * var(--sticker-keep, 1));
+    /* Safari versions without CSS calc division use the numeric scale
+       assigned by JS when the card reaches its hold position. */
+    scale: 1;
     visibility: visible;
     opacity: 1;
   }
