@@ -242,12 +242,51 @@
   }
 
   function randomHelper() {
-    const available = CONFIG.HELPERS
+    const configured = CONFIG.HELPERS
       .map((filename) => ({ filename, url: CONFIG.HELPER_DIRECTORY + filename }))
-      .filter((helper) => loadedImages.has(helper.url));
+    const loaded = configured.filter((helper) => loadedImages.has(helper.url));
+    const available = loaded.length ? loaded : configured;
     const helper = randomWithoutRepeat(available, state.lastHelper);
     state.lastHelper = helper;
     return helper;
+  }
+
+  function showGiftHelper(firstHelper) {
+    const configured = CONFIG.HELPERS
+      .map((filename) => ({ filename, url: CONFIG.HELPER_DIRECTORY + filename }));
+    const remaining = configured.filter((helper) => helper.url !== firstHelper?.url);
+    for (let index = remaining.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [remaining[index], remaining[swapIndex]] = [remaining[swapIndex], remaining[index]];
+    }
+    const candidates = firstHelper ? [firstHelper, ...remaining] : remaining;
+
+    const loadCandidate = (index, useOriginal = false) => {
+      const candidate = candidates[index];
+      if (!candidate) {
+        cleanupHelperSplit();
+        elements.helper.classList.remove("has-image");
+        elements.helperImage.removeAttribute("src");
+        return;
+      }
+      cleanupHelperSplit();
+      elements.helper.classList.add("has-image");
+      let src = candidate.url;
+      if (!useOriginal) {
+        try { src = processHelperSticker(candidate.url); }
+        catch (error) {
+          console.warn("Could not prepare a helper sticker; using its source image.", error);
+        }
+      }
+      elements.helperImage.onerror = () => {
+        if (!useOriginal) loadCandidate(index, true);
+        else loadCandidate(index + 1, false);
+      };
+      elements.helperImage.src = src;
+      elements.helperImage.alt = "น้องหมากับซานต้ากำลังเกาะการ์ดคำอวยพร";
+      splitHelperImage();
+    };
+    loadCandidate(0);
   }
 
   function processHelperSticker(path) {
@@ -1042,29 +1081,10 @@
       return;
     }
     persistSelectedCard(state.currentCard);
+    elements.helper.classList.remove("helper-fading");
+    elements.helper.style.removeProperty("scale");
     const helper = randomHelper();
-    if (helper) {
-      try {
-        elements.helperImage.src = processHelperSticker(helper.url);
-      } catch (error) {
-        // Some iOS in-app browsers reject canvas pixel reads/exports for
-        // large local images. Keep the original same-origin helper visible.
-        console.warn("Could not prepare the helper sticker; using its source image.", error);
-        elements.helperImage.src = helper.url;
-      }
-      elements.helperImage.alt = "น้องหมากับซานต้ากำลังดึงการ์ด";
-      elements.helper.classList.add("has-image");
-      splitHelperImage();
-      elements.helperImage.onerror = () => {
-        cleanupHelperSplit();
-        elements.helper.classList.remove("has-image");
-        elements.helperImage.removeAttribute("src");
-      };
-    } else {
-      cleanupHelperSplit();
-      elements.helper.classList.remove("has-image");
-      elements.helperImage.removeAttribute("src");
-    }
+    showGiftHelper(helper);
     elements.openInstruction.hidden = true;
     // Parked after the helper image is set and the instruction pill is
     // hidden, so measured rects (gift center, window mouth) reflect the
@@ -1113,10 +1133,13 @@
       wrapNow.style.animation = "none";
       wrapNow.style.setProperty("--wrap-scale", String(holdScaleNow));
       wrapNow.style.transform = `translate3d(-50%, 0, 0) scale(${holdScaleNow})`;
-      if (window.matchMedia("(max-width: 768px)").matches) {
-        const keep = parseFloat(getComputedStyle(wrapNow).getPropertyValue("--sticker-keep")) || 1;
-        elements.helper.style.scale = String((1 / holdScaleNow) * keep);
-      }
+      const wrapStyle = getComputedStyle(wrapNow);
+      const keep = parseFloat(wrapStyle.getPropertyValue("--sticker-keep")) || 1;
+      const boxScale = parseFloat(wrapStyle.getPropertyValue("--card-box-scale")) || 1;
+      const stickerBaseScale = window.matchMedia("(max-width: 768px)").matches ? 1 : boxScale;
+      // Write a concrete number instead of relying on CSS calc division,
+      // which older iOS Safari releases can reject during the hold.
+      elements.helper.style.scale = String((stickerBaseScale / holdScaleNow) * keep);
       showContinueButton();
       continueArmTimer = window.setTimeout(() => { continueArmed = true; }, reducedMotion.matches ? 0 : Math.round(tVar("--open-btn-fade", .5) * 1000));
     }, reducedMotion.matches ? 900 : Math.round(showStart * 1000));
@@ -1203,6 +1226,7 @@
     window.clearTimeout(boxFadeTimer);
     elements.openGift.classList.remove("box-fading");
     elements.openGift.classList.remove("card-on-display");
+    elements.helper.classList.remove("helper-fading");
     elements.helper.style.removeProperty("scale");
     hideContinueButton(true);
     elements.continueButton.style.top = "";
