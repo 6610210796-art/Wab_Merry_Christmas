@@ -26,6 +26,8 @@ window.APP_CONFIG = {
     "Dog 8.png",
     "Dog 2 Secret.png"
   ],
+  PEEKER_ENABLED: true,
+  PEEKER_IN_SAVED_IMAGE: true,
   /* The 2-track Christmas playlist, played in order and looped at the
      playlist level (1 -> 2 -> 1 -> ...): Jingle Bell Rock first, then
      Last Christmas. Drop licensed recordings at these paths in

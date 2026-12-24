@@ -25,6 +25,7 @@
     cardWrapper: byId("card-wrapper"),
     helper: byId("helper-sticker"),
     helperImage: byId("helper-image"),
+    cardPeeker: byId("card-peeker"),
     cardDisplay: byId("card-display"),
     save: byId("save-button"),
     next: byId("next-button"),
@@ -50,6 +51,7 @@
     selectedCard: null,
     lastCard: null,
     lastHelper: null,
+    currentHelper: null,
     bannerTimer: 0,
     bannerPlaced: false,
     toastTimer: 0,
@@ -270,6 +272,7 @@
         return;
       }
       cleanupHelperSplit();
+      state.currentHelper = candidate;
       elements.helper.classList.add("has-image");
       let src = candidate.url;
       if (!useOriginal) {
@@ -1191,7 +1194,34 @@
       state.bannerPlaced = true;
       elements.banner.classList.add("pinned");
       renderTrainCard();
+      updateCardPeeker();
+    } else if (elements.cardPeeker) {
+      elements.cardPeeker.classList.remove("is-visible");
+      elements.cardPeeker.hidden = true;
     }
+  }
+
+  function updateCardPeeker() {
+    const peeker = elements.cardPeeker;
+    const card = elements.trainCard;
+    if (!CONFIG.PEEKER_ENABLED || !peeker || state.scene !== "four" || !state.currentHelper) {
+      if (peeker) { peeker.hidden = true; peeker.classList.remove("is-visible"); }
+      return;
+    }
+    const sticker = helperStickerCache.get(state.currentHelper.url);
+    if (!sticker) { peeker.hidden = true; console.warn("Peeker image unavailable:", state.currentHelper.url); return; }
+    const cardRect = card.getBoundingClientRect();
+    const sceneRect = elements.sceneFour.getBoundingClientRect();
+    if (!cardRect.width || !sceneRect.width) { peeker.hidden = true; return; }
+    if (peeker.src !== sticker) peeker.src = sticker;
+    const width = Math.max(56, Math.min(200, cardRect.width * .30));
+    peeker.style.setProperty("--peeker-width", `${width}px`);
+    peeker.style.setProperty("--peeker-left", `${cardRect.left - sceneRect.left - width * .96 + width * .04}px`);
+    peeker.style.setProperty("--peeker-top", `${cardRect.top - sceneRect.top + cardRect.height * .12 - width * .48}px`);
+    peeker.hidden = false;
+    peeker.classList.remove("is-visible");
+    void peeker.offsetWidth;
+    peeker.classList.add("is-visible");
   }
 
   function beginSceneOne() {
@@ -2851,6 +2881,18 @@
   window.addEventListener("pagehide", pauseMusicForPageHide);
   window.addEventListener("pageshow", resumeMusicAfterPageShow);
   window.addEventListener("resize", updateCanvasSize, { passive: true });
+  window.addEventListener("resize", updateCardPeeker, { passive: true });
+  window.addEventListener("orientationchange", updateCardPeeker, { passive: true });
+  window.visualViewport?.addEventListener("resize", updateCardPeeker, { passive: true });
+  if (window.ResizeObserver) {
+    const peekerResizeObserver = new ResizeObserver(() => {
+      if (state.scene === "four" && !elements.cardPeeker.hidden) updateCardPeeker();
+    });
+    peekerResizeObserver.observe(elements.trainCard);
+  }
+  document.addEventListener("visibilitychange", () => {
+    elements.cardPeeker.style.animationPlayState = document.hidden ? "paused" : "running";
+  });
   reducedMotion.addEventListener?.("change", () => {
     if (reducedMotion.matches) stopFireworks();
     else startFireworks();
