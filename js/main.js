@@ -1897,6 +1897,38 @@
       const cardSize = 560;
       const cardX = (1920 - cardSize) / 2;
       const cardY = 1080 * 0.40 - cardSize / 2;
+      if (CONFIG.PEEKER_ENABLED && CONFIG.PEEKER_IN_SAVED_IMAGE && state.currentHelper) {
+        const peeker = elements.cardPeeker;
+        const sticker = helperStickerCache.get(state.currentHelper.url);
+        if (peeker && sticker) {
+          try {
+            if (peeker.src !== sticker) peeker.src = sticker;
+            if (typeof peeker.decode === "function") await peeker.decode();
+            if (peeker.naturalWidth > 0 && peeker.naturalHeight > 0) {
+              const cardRect = elements.trainCard.getBoundingClientRect();
+              const sceneRect = elements.sceneFour.getBoundingClientRect();
+              const liveLeft = parseFloat(peeker.style.getPropertyValue("--peeker-left"));
+              const liveTop = parseFloat(peeker.style.getPropertyValue("--peeker-top"));
+              const liveWidth = parseFloat(peeker.style.getPropertyValue("--peeker-width"));
+              if (cardRect.width > 0 && Number.isFinite(liveLeft) && Number.isFinite(liveTop) && liveWidth > 0) {
+                const x = cardX + (liveLeft - (cardRect.left - sceneRect.left)) / cardRect.width * cardSize;
+                const y = cardY + (liveTop - (cardRect.top - sceneRect.top)) / cardRect.height * cardSize;
+                const width = liveWidth / cardRect.width * cardSize;
+                const height = width * peeker.naturalHeight / peeker.naturalWidth;
+                const originX = width * .88;
+                const originY = height * .92;
+                ctx.save();
+                ctx.translate(x + originX, y + originY);
+                ctx.rotate(-14 * Math.PI / 180);
+                ctx.drawImage(peeker, -originX, -originY, width, height);
+                ctx.restore();
+              }
+            }
+          } catch (error) {
+            console.warn("Could not include the selected peeker in the saved image.", error);
+          }
+        }
+      }
       ctx.save();
       ctx.shadowColor = "rgba(0,0,0,.4)";
       ctx.shadowBlur = 36;
