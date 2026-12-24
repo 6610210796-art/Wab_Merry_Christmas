@@ -31,6 +31,7 @@
     next: byId("next-button"),
     chooseAgain: byId("choose-again-button"),
     trainCard: byId("train-card"),
+    trainCardActions: document.querySelector(".train-card-actions"),
     audioToggle: byId("audio-toggle"),
     audioControls: byId("audio-controls"),
     volume: byId("volume-control"),
@@ -1196,16 +1197,28 @@
       renderTrainCard();
       updateCardPeeker();
     } else if (elements.cardPeeker) {
-      elements.cardPeeker.classList.remove("is-visible");
-      elements.cardPeeker.hidden = true;
+      hideCardPeeker();
     }
+  }
+
+  let peekerHideTimer = 0;
+  function hideCardPeeker() {
+    const peeker = elements.cardPeeker;
+    if (!peeker) return;
+    window.clearTimeout(peekerHideTimer);
+    peeker.classList.remove("is-visible");
+    peeker.classList.add("is-leaving");
+    peekerHideTimer = window.setTimeout(() => {
+      peeker.hidden = true;
+      peeker.classList.remove("is-leaving");
+    }, 220);
   }
 
   function updateCardPeeker() {
     const peeker = elements.cardPeeker;
     const card = elements.trainCard;
     if (!CONFIG.PEEKER_ENABLED || !peeker || state.scene !== "four" || !state.currentHelper) {
-      if (peeker) { peeker.hidden = true; peeker.classList.remove("is-visible"); }
+      if (peeker && !peeker.hidden) hideCardPeeker();
       return;
     }
     const sticker = helperStickerCache.get(state.currentHelper.url);
@@ -1213,12 +1226,85 @@
     const cardRect = card.getBoundingClientRect();
     const sceneRect = elements.sceneFour.getBoundingClientRect();
     if (!cardRect.width || !sceneRect.width) { peeker.hidden = true; return; }
-    if (peeker.src !== sticker) peeker.src = sticker;
-    const width = Math.max(56, Math.min(200, cardRect.width * .30));
+    if (peeker.src !== sticker) {
+      peeker.onload = () => updateCardPeeker();
+      peeker.src = sticker;
+      if (!peeker.complete || !peeker.naturalWidth) return;
+    }
+    if (!peeker.naturalWidth) return;
+    const cardLeft = cardRect.left - sceneRect.left;
+    const cardTop = cardRect.top - sceneRect.top;
+    const rootStyle = getComputedStyle(document.documentElement);
+    const gap = parseFloat(rootStyle.getPropertyValue("--peek-gap")) || 8;
+    const tuck = Math.max(.04, Math.min(.12, parseFloat(rootStyle.getPropertyValue("--peek-tuck")) || .04));
+    const centerY = parseFloat(rootStyle.getPropertyValue("--peek-center-y")) || .12;
+    const configuredWidth = parseFloat(rootStyle.getPropertyValue("--peek-width")) || 30;
+    const collisionRects = [elements.banner, elements.audioControls, elements.trainCardActions]
+      .filter((node) => node && !node.hidden && getComputedStyle(node).visibility !== "hidden")
+      .map((node) => node.getBoundingClientRect())
+      .filter((rect) => rect.width > 0 && rect.height > 0);
+    // The RSP mark is part of the background artwork rather than a DOM node.
+    collisionRects.push(new DOMRect(sceneRect.left + sceneRect.width * .445, sceneRect.top + sceneRect.height * .105, sceneRect.width * .11, sceneRect.height * .075));
+    const rotatedBounds = (left, top, width, height, degrees) => {
+      const radians = degrees * Math.PI / 180;
+      const ox = width * .88;
+      const oy = height * .92;
+      const points = [[0, 0], [width, 0], [0, height], [width, height]].map(([x, y]) => {
+        const dx = x - ox, dy = y - oy;
+        return { x: left + ox + dx * Math.cos(radians) - dy * Math.sin(radians), y: top + oy + dx * Math.sin(radians) + dy * Math.cos(radians) };
+      });
+      const xs = points.map((point) => point.x), ys = points.map((point) => point.y);
+      return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+    };
+    const isSafe = (left, top, width, height, degrees) => {
+      const rect = rotatedBounds(left, top, width, height, degrees);
+      if (rect.left < gap || rect.right > sceneRect.width - gap || rect.top < gap || rect.bottom > sceneRect.height - gap) return false;
+      return collisionRects.every((obstacle) => rect.right + gap <= obstacle.left - sceneRect.left || rect.left - gap >= obstacle.right - sceneRect.left || rect.bottom + gap <= obstacle.top - sceneRect.top || rect.top - gap >= obstacle.bottom - sceneRect.top);
+    };
+    let width = Math.max(88, Math.min(200, cardRect.width * configuredWidth / 100));
+    let height = width * (peeker.naturalWidth ? peeker.naturalHeight / peeker.naturalWidth : 1);
+    let left = cardLeft - width * (1 - tuck);
+    let top = cardTop + cardRect.height * centerY - height * .5;
+    let mode = "side";
+    if (!isSafe(left, top, width, height, -14)) {
+      mode = "hidden";
+      const smallestCorner = 56;
+      const cornerStart = Math.max(smallestCorner, Math.min(width, cardRect.width * .22));
+      for (let cornerWidth = cornerStart; cornerWidth >= smallestCorner; cornerWidth = Math.max(smallestCorner, cornerWidth - 4)) {
+        const cornerHeight = cornerWidth * (peeker.naturalWidth ? peeker.naturalHeight / peeker.naturalWidth : 1);
+        let cornerLeft = Math.max(gap, cardLeft - cornerWidth * .74);
+        const cornerTop = cardTop - cornerHeight * .70;
+        const rotated = rotatedBounds(cornerLeft, cornerTop, cornerWidth, cornerHeight, -10);
+        if (rotated.left < gap) cornerLeft += gap - rotated.left;
+        if (isSafe(cornerLeft, cornerTop, cornerWidth, cornerHeight, -10)) {
+          width = cornerWidth;
+          height = cornerHeight;
+          left = cornerLeft;
+          top = cornerTop;
+          mode = "corner";
+          break;
+        }
+        if (cornerWidth === smallestCorner) break;
+      }
+    }
+    if (mode === "hidden") {
+      // Compact screens can leave no full sticker-sized gap beside the card
+      // because the title and controls occupy the edges. Keep the helper
+      // attached to the card's upper-left edge instead of hiding it.
+      width = Math.max(52, Math.min(76, cardRect.width * .18));
+      height = width * (peeker.naturalHeight / peeker.naturalWidth);
+      left = cardLeft + cardRect.width * .08;
+      top = Math.max(gap, cardTop - height * .62);
+      mode = "corner";
+    }
+    window.clearTimeout(peekerHideTimer);
+    peeker.dataset.mode = mode;
+    peeker.style.setProperty("--peeker-angle", mode === "side" ? `${parseFloat(rootStyle.getPropertyValue("--peek-rotate")) || -14}deg` : "-10deg");
     peeker.style.setProperty("--peeker-width", `${width}px`);
-    peeker.style.setProperty("--peeker-left", `${cardRect.left - sceneRect.left - width * .96 + width * .04}px`);
-    peeker.style.setProperty("--peeker-top", `${cardRect.top - sceneRect.top + cardRect.height * .12 - width * .48}px`);
+    peeker.style.setProperty("--peeker-left", `${left}px`);
+    peeker.style.setProperty("--peeker-top", `${top}px`);
     peeker.hidden = false;
+    peeker.classList.remove("is-leaving");
     peeker.classList.remove("is-visible");
     void peeker.offsetWidth;
     peeker.classList.add("is-visible");
@@ -1897,7 +1983,7 @@
       const cardSize = 560;
       const cardX = (1920 - cardSize) / 2;
       const cardY = 1080 * 0.40 - cardSize / 2;
-      if (CONFIG.PEEKER_ENABLED && CONFIG.PEEKER_IN_SAVED_IMAGE && state.currentHelper) {
+      if (CONFIG.PEEKER_ENABLED && CONFIG.PEEKER_IN_SAVED_IMAGE && state.currentHelper && !elements.cardPeeker.hidden && elements.cardPeeker.dataset.mode !== "hidden") {
         const peeker = elements.cardPeeker;
         const sticker = helperStickerCache.get(state.currentHelper.url);
         if (peeker && sticker) {

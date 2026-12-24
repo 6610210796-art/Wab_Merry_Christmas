@@ -779,11 +779,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff1a8; outline-
    so its bottom edge stays above the train lane; its top edge stays below
    the pinned banner and the RSP mark. */
 .train-card { position:absolute; z-index:6; left:50%; top:40%; transform:translate(-50%,-50%); width:var(--train-card-size); aspect-ratio:1; overflow:hidden; border:1px solid rgba(245,197,66,.8); background:#075238; box-shadow:0 15px 48px rgba(0,0,0,.4),0 0 24px rgba(255,209,94,.12); }
-.card-peeker { position:absolute; z-index:5; display:block; width:var(--peeker-width,0px); height:auto; left:var(--peeker-left,0px); top:var(--peeker-top,0px); transform:rotate(var(--peeker-rotate,-14deg)); transform-origin:88% 92%; pointer-events:none; opacity:0; filter:drop-shadow(0 6px 8px rgba(0,0,0,.25)); }
-.card-peeker.is-visible { opacity:1; animation:peeker-in .9s ease-out .5s both, peeker-sway 3.2s ease-in-out 1.4s infinite; }
+.card-peeker { position:absolute; z-index:8; display:block; width:var(--peeker-width,0px); height:auto; left:var(--peeker-left,0px); top:var(--peeker-top,0px); transform:rotate(var(--peeker-angle,-14deg)); transform-origin:88% 92%; pointer-events:none; opacity:0; filter:drop-shadow(0 6px 8px rgba(0,0,0,.25)); }
+.card-peeker.is-visible { opacity:1; animation:peeker-in .9s ease-out .5s both, peeker-sway 3.2s ease-in-out 1.4s infinite; will-change:transform,opacity; }
+.card-peeker.is-leaving { opacity:0; transition:opacity .2s ease; }
 .card-peeker[hidden] { display:none; }
-@keyframes peeker-in { 0% { opacity:0; transform:translateX(100%) rotate(-2deg); } 78% { opacity:1; transform:translateX(-6%) rotate(-17deg); } 100% { opacity:1; transform:translateX(0) rotate(-14deg); } }
-@keyframes peeker-sway { 0%,100% { transform:rotate(-14deg); } 50% { transform:rotate(-12deg); } }
+@keyframes peeker-in { 0% { opacity:0; transform:translateX(100%) rotate(-2deg); } 78% { opacity:1; transform:translateX(-6%) rotate(calc(var(--peeker-angle,-14deg) - 3deg)); } 100% { opacity:1; transform:translateX(0) rotate(var(--peeker-angle,-14deg)); } }
+@keyframes peeker-sway { 0%,100% { transform:rotate(var(--peeker-angle,-14deg)); } 50% { transform:rotate(calc(var(--peeker-angle,-14deg) + 2deg)); } }
 @media (prefers-reduced-motion: reduce) { .card-peeker.is-visible { animation:peeker-fade .3s ease both; transform:rotate(-14deg); } @keyframes peeker-fade { from { opacity:0; } to { opacity:1; } } }
 /* SAVE / BACK pair tucked in the top-right corner, directly under the
    audio toggle (which ends ~62px from the top), kept clear of the card. */
